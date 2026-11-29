@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مهره‌چین سلطنتی پارسی</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- 3D WebGL Canvas Container -->
+    <div id="game-container"></div>
+
+    <!-- Royal Persian Notification Toast -->
+    <div id="royal-toast" class="royal-toast hidden">
+        <div class="toast-content">
+            <span class="toast-icon">👑</span>
+            <span id="toast-message" class="toast-message">خوش برگشتید، استاد پارسی!</span>
+        </div>
+    </div>
+
+    <!-- Floating Deadlock / No Moves Warning Banner -->
+    <div id="deadlock-banner" class="hidden">
+        <span class="deadlock-text">⚠️ بن‌بست! هیچ حرکت مجازی باقی نمانده است.</span>
+        <div class="deadlock-btns">
+            <button id="deadlock-undo" class="deadlock-btn">↩ بازگشت</button>
+            <button id="deadlock-bolt" class="deadlock-btn">🔩+ پیچ کمکی</button>
+        </div>
+    </div>
+
+    <!-- Floating Hint Indicator -->
+    <div id="hint-tooltip" class="hidden">💡 راهنما فعال شد</div>
+
+    <!-- Heads-Up Display (HUD) -->
+    <div id="hud-overlay">
+        <!-- Top Bar -->
+        <header class="top-bar">
+            <!-- Left Actions: Player Profile, Treasury, Atelier & Daily Challenge -->
+            <div class="top-actions-left">
+                <!-- Player Name & Profile Badge -->
+                <div id="player-profile-pill" class="player-profile-pill"
+                    title="شناسنامه و نام استاد شاهی (کلیک برای ویرایش)">
+                    <span class="player-avatar">👑</span>
+                    <span id="player-display-name" class="player-display-name">استاد پارسی</span>
+                    <span class="edit-badge">✏️</span>
+                </div>
+
+                <div id="treasury-btn" class="treasury-pill" title="خزانه سکه‌های شاهی"
+                    onclick="window.gameController.openShop()">
+                    <span class="coin-icon">🪙</span>
+                    <span class="player-coins">۵۰۰</span>
+                </div>
+                <button id="btn-shop" class="icon-btn" title="کارگاه سفارشی‌سازی شاهی">
+                    <span>🏛️</span>
+                    <span class="btn-label">کارگاه</span>
+                </button>
+                <button id="btn-daily" class="icon-btn" title="چالش روزانه سلطنتی">
+                    <span>📅</span>
+                    <span class="btn-label">روزانه</span>
+                </button>
+            </div>
+
+            <!-- Persian Royal Crest Level Badge -->
+            <div id="level-badge" class="level-crest" title="انتخاب مرحله">
+                <div class="ruby-gem"></div>
+                <h1 id="level-title">مرحله ۴: تالار شاهی</h1>
+                <div id="moves-count" class="moves-hud">حرکت: ۰ (هدف: ۸) | ★★★</div>
+            </div>
+
+            <!-- Right Actions: Audio & Restart -->
+            <div class="top-actions-right">
+                <button id="btn-sound" class="icon-btn" title="صدا">🔊</button>
+                <button id="btn-restart" class="icon-btn restart-btn" title="شروع مجدد مرحله">
+                    <span>🔄</span>
+                    <span class="btn-label">شروع مجدد</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Bottom Actions Bar: Focused Ergonomic Boosters -->
+        <footer class="bottom-bar">
+            <!-- Hint Button (Powered by A* Solver Backend) -->
+            <button id="btn-hint" class="action-btn hint-btn" title="راهنمای هوشمند بهترین حرکت بعدی">
+                <span class="btn-icon">💡</span>
+                <span class="btn-label">راهنما</span>
+            </button>
+
+            <!-- Undo Button -->
+            <button id="btn-undo" class="action-btn undo-btn" title="بازگشت حرکت آخر">
+                <span class="btn-icon">↩</span>
+                <span class="btn-label">برگشت</span>
+            </button>
+
+            <!-- Booster: Add Extra Bolt -->
+            <button id="btn-add-bolt" class="action-btn booster-btn" title="اضافه کردن یک پیچ کمکی جدید">
+                <span class="btn-icon">🔩+</span>
+                <span class="btn-label">پیچ کمکی</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="win-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="ruby-gem"></div>
+            <div id="win-stars" class="stars-row">★★★</div>
+            <h2>شاهکار! مرحله با موفقیت حل شد</h2>
+            <div id="win-coins-earned" class="reward-badge">+۱۵۰ سکه شاهی</div>
+            <p>تمام مهره‌های نفیس پارسی در جایگاه شاهی خود مرتب شدند.</p>
+
+            <div class="modal-actions">
+                <button id="btn-win-restart" class="secondary-btn">
+                    <span>تکرار مرحله</span>
+                </button>
+                <button id="btn-win-next" class="primary-btn" onclick="window.gameController.nextLevel()">
+                    <span>مرحله بعدی ❯</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Persian Customization Atelier / Shop Modal -->
+    <div id="shop-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <button id="shop-close" class="close-btn">&times;</button>
+            <h2>کارگاه و خزانه سفارشی‌سازی شاهی</h2>
+            <p>
+                عنوان فعلی شما: <strong class="player-title" style="color:#ffd700;">شاگرد زرگر</strong> |
+                موجودی خزانه: <strong class="player-coins" style="color:#ffd700;">۵۰۰</strong> 🪙
+            </p>
+
+            <div id="shop-items-list" class="shop-grid">
+                <!-- Populated dynamically via API -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Infinite Level Jumper Modal -->
+    <div id="level-jumper-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <button id="jumper-close" class="close-btn">&times;</button>
+            <h2>انتخاب مرحله در کهکشان بی‌نهایت مراحل</h2>
+            <p>موتور محاسباتی هوشمند مراحل بی‌نهایت از مرحله ۱ تا ۱۰۰۰+ را با تضمین حل‌پذیری ریاضی تولید می‌کند:</p>
+
+            <div class="jumper-quick-grid">
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(1); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۱ (آغاز)</button>
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(4); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۴ (مشابه رفرنس)</button>
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(8); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۸ (مهره ناشناخته)</button>
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(15); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۱۵ (سخت ۵ رنگ)</button>
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(30); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۳۰ (حرفه‌ای ۶ رنگ)</button>
+                <button class="jumper-btn"
+                    onclick="window.gameController.loadLevel(100); window.gameController.toggleModal('level-jumper-modal', false);">مرحله
+                    ۱۰۰ (استاد شاهی)</button>
+            </div>
+
+            <div class="jumper-custom-row">
+                <input type="number" id="custom-level-input" min="1" max="10000"
+                    placeholder="شماره مرحله (مثلاً ۷۲)..." />
+                <button id="btn-custom-jump" class="primary-btn">برو به مرحله</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Royal Welcome / Player Profile Onboarding & Edit Modal -->
+    <div id="welcome-modal" class="modal-backdrop hidden">
+        <div class="modal-card royal-welcome-card">
+            <button id="welcome-close" class="close-btn hidden" title="بستن پنجره">&times;</button>
+            <div class="ruby-gem"></div>
+            <div class="welcome-crown">👑</div>
+            <h2 id="welcome-modal-title">به بازی مهره‌چین سلطنتی پارسی خوش آمدید</h2>
+            <p id="welcome-modal-desc">
+                لطفاً نام یا لقب شاهی خود را وارد نمایید تا تمام دستاوردها، سکه‌ها و پیشرفت مراحل شما در این مرورگر
+                جاودانه ثبت شود:
+            </p>
+
+            <div class="name-input-wrapper">
+                <input type="text" id="player-name-input" maxlength="25"
+                    placeholder="نام خود را بنویسید (مثلاً: کوروش، نگین، سهراب)..." autocomplete="off" />
+                <button id="btn-suggest-name" class="secondary-btn suggest-btn" type="button"
+                    title="پیشنهاد نام اصیل شاهی">
+                    <span>🎲 پیشنهاد نام</span>
+                </button>
+            </div>
+
+            <div id="welcome-resume-box" class="welcome-resume-box hidden">
+                <span class="resume-icon">📌</span>
+                <span id="welcome-resume-text">ادامه از آخرین مرحله ذخیره‌شده: <strong>مرحله ۴</strong></span>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 22px;">
+                <button id="btn-save-name" class="primary-btn pulse-glow">
+                    <span id="btn-save-name-label">👑 ورود به تالار شاهی و ثبت نام</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/three.min.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/levels.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/nut.js"></script>
+    <script src="js/bolt.js"></script>
+    <script src="js/fx.js"></script>
+    <script src="js/scene.js"></script>
+    <script src="js/game.js"></script>
+</body>
+
+</html>

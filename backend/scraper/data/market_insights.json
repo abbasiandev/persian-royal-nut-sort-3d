@@ -1,0 +1,334 @@
+{
+  "total_games_analyzed": 19,
+  "apps_summary": [
+    {
+      "appId": "com.screw.color.nut.sort6",
+      "title": "Screw Color: Nut Sort",
+      "score": 4.54,
+      "installs": "100,000+",
+      "ratings": 8139,
+      "screenshots_count": 5
+    },
+    {
+      "appId": "com.jjt.nutsort",
+      "title": "Nut Sort: Color Puzzle",
+      "score": null,
+      "installs": "1,000+",
+      "ratings": null,
+      "screenshots_count": 5
+    },
+    {
+      "appId": "game.nuts.nutsort.watersort.color.puzzles",
+      "title": "Nuts Bolt Sort - Screw 3D",
+      "score": 4.9501085,
+      "installs": "1,000,000+",
+      "ratings": 36170,
+      "screenshots_count": 21
+    },
+    {
+      "appId": "nuts.sort.nut.bolts.color.sorting.screw.puzzle.games",
+      "title": "Nuts Color Sort: Sorting Games",
+      "score": 4.902439,
+      "installs": "1,000,000+",
+      "ratings": 59754,
+      "screenshots_count": 24
+    },
+    {
+      "appId": "net.happywit.screw.out.jam",
+      "title": "Screw Out 3D: Nut Sort Jam",
+      "score": 4.6614995,
+      "installs": "5,000,000+",
+      "ratings": 265246,
+      "screenshots_count": 30
+    },
+    {
+      "appId": "screw.puzzle.match3.brain.puzz",
+      "title": "Screw Sort Puzzle: Pin Jam 3D",
+      "score": 4.8432784,
+      "installs": "10,000,000+",
+      "ratings": 141314,
+      "screenshots_count": 8
+    },
+    {
+      "appId": "com.gma.water.sort.puzzle",
+      "title": "Water Sort Puzzle",
+      "score": 4.559696,
+      "installs": "100,000,000+",
+      "ratings": 1344484,
+      "screenshots_count": 8
+    },
+    {
+      "appId": "com.ig.screwdom",
+      "title": "Screwdom 3D",
+      "score": 4.533631,
+      "installs": "10,000,000+",
+      "ratings": 357517,
+      "screenshots_count": 23
+    },
+    {
+      "appId": "com.krates.screwbie",
+      "title": "Screwbie: Screw Puzzle 3D",
+      "score": null,
+      "installs": "50+",
+      "ratings": null,
+      "screenshots_count": 7
+    },
+    {
+      "appId": "com.nvg.screw.sort3d.puzzle",
+      "title": "Screw Sort Puzzle 3D",
+      "score": 3.8,
+      "installs": "1,000+",
+      "ratings": 20,
+      "screenshots_count": 8
+    },
+    {
+      "appId": "com.ig.secret.screw",
+      "title": "Screwzle 3D: Screw Puzzle",
+      "score": 4.7015505,
+      "installs": "1,000,000+",
+      "ratings": 42414,
+      "screenshots_count": 18
+    },
+    {
+      "appId": "games.screw.world",
+      "title": "Screw World 3D - Bolt Puzzle",
+      "score": 4.3069305,
+      "installs": "10,000+",
+      "ratings": 262,
+      "screenshots_count": 21
+    },
+    {
+      "appId": "screw.puzzle.sort.nuts.bolts.unscrew.pin.jam.out.unlock.color",
+      "title": "Screw Bolts 3D",
+      "score": 4.734127,
+      "installs": "1,000,000+",
+      "ratings": 16059,
+      "screenshots_count": 24
+    },
+    {
+      "appId": "color.bolts.sorting.nuts.sort",
+      "title": "Nut Puzzle - Nut Sort Games",
+      "score": 4.784202,
+      "installs": "1,000,000+",
+      "ratings": 39492,
+      "screenshots_count": 16
+    },
+    {
+      "appId": "nuts.sort.bolts.nut.color.game.free.screw.puzzle",
+      "title": "Nut Sort Puzzle - Color Sort",
+      "score": 4.878627,
+      "installs": "10,000,000+",
+      "ratings": 120108,
+      "screenshots_count": 24
+    },
+    {
+      "appId": "com.tatemgames.nutsort",
+      "title": "Nut Sort Blast: Color Puzzle",
+      "score": 4.4585633,
+      "installs": "100,000+",
+      "ratings": 2648,
+      "screenshots_count": 24
+    },
+    {
+      "appId": "com.kunhargames.nutsort",
+      "title": "Nut Sort: Color Puzzle",
+      "score": null,
+      "installs": "500+",
+      "ratings": null,
+      "screenshots_count": 8
+    },
+    {
+      "appId": "com.FelicityGames.NutSortColorSortingPuzzle",
+      "title": "Nut Sort Puzzle: Color Sorting",
+      "score": 4.840787,
+      "installs": "100,000+",
+      "ratings": 9972,
+      "screenshots_count": 24
+    },
+    {
+      "appId": "com.geda.color.nutbolt",
+      "title": "Nut Bolt Color Sort",
+      "score": 3.8,
+      "installs": "10,000+",
+      "ratings": 39,
+      "screenshots_count": 8
+    }
+  ],
+  "complaint_breakdown": {
+    "excessive_ads": 399,
+    "rigged_or_impossible_levels": 196,
+    "repetitive_levels": 77,
+    "clunky_controls_or_lag": 31,
+    "battery_or_overheating": 0
+  },
+  "praise_breakdown": {
+    "relaxing_asmr_sound": 85,
+    "satisfying_visuals_colors": 133,
+    "smart_logic_brain_training": 172,
+    "addictive_loop": 0
+  },
+  "top_negative_keywords": [
+    [
+      "ads",
+      720
+    ],
+    [
+      "level",
+      381
+    ],
+    [
+      "watch",
+      180
+    ],
+    [
+      "time",
+      172
+    ],
+    [
+      "after",
+      166
+    ],
+    [
+      "can",
+      163
+    ],
+    [
+      "levels",
+      154
+    ],
+    [
+      "app",
+      153
+    ],
+    [
+      "was",
+      150
+    ],
+    [
+      "your",
+      143
+    ],
+    [
+      "when",
+      139
+    ],
+    [
+      "every",
+      137
+    ],
+    [
+      "there",
+      135
+    ],
+    [
+      "don",
+      122
+    ],
+    [
+      "now",
+      113
+    ],
+    [
+      "playing",
+      111
+    ],
+    [
+      "too",
+      108
+    ],
+    [
+      "then",
+      108
+    ],
+    [
+      "games",
+      102
+    ],
+    [
+      "money",
+      99
+    ]
+  ],
+  "top_positive_keywords": [
+    [
+      "fun",
+      249
+    ],
+    [
+      "ads",
+      231
+    ],
+    [
+      "love",
+      174
+    ],
+    [
+      "games",
+      134
+    ],
+    [
+      "can",
+      133
+    ],
+    [
+      "great",
+      130
+    ],
+    [
+      "really",
+      130
+    ],
+    [
+      "good",
+      121
+    ],
+    [
+      "very",
+      120
+    ],
+    [
+      "challenging",
+      115
+    ],
+    [
+      "level",
+      111
+    ],
+    [
+      "easy",
+      103
+    ],
+    [
+      "playing",
+      99
+    ],
+    [
+      "there",
+      99
+    ],
+    [
+      "levels",
+      87
+    ],
+    [
+      "when",
+      80
+    ],
+    [
+      "far",
+      79
+    ],
+    [
+      "time",
+      78
+    ],
+    [
+      "your",
+      75
+    ],
+    [
+      "screw",
+      71
+    ]
+  ]
+}

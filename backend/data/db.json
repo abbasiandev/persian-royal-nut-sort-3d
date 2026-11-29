@@ -1,0 +1,125 @@
+{
+  "profile": {
+    "id": "user_royal_001",
+    "name": "امیرکبیر سلطنتی",
+    "title": "شاگرد زرگر (Goldsmith Apprentice)",
+    "level": 2,
+    "xp": 325,
+    "coins": 300,
+    "stars": 12,
+    "highestLevel": 14,
+    "boosters": {
+      "undo": 15,
+      "addBolt": 3,
+      "hint": 5
+    },
+    "cosmetics": {
+      "activeNutSkin": "MINAKARI",
+      "activeBoltSkin": "DAMASCUS_STEEL",
+      "activeBackdrop": "PALACE_EVENING",
+      "unlockedNutSkins": [
+        "STANDARD",
+        "MINAKARI"
+      ],
+      "unlockedBoltSkins": [
+        "STEEL_CLEAN",
+        "BRASS_ROSETTE",
+        "DAMASCUS_STEEL"
+      ],
+      "unlockedBackdrops": [
+        "PALACE_EVENING"
+      ]
+    },
+    "stats": {
+      "levelsCompleted": 3,
+      "totalMoves": 48,
+      "flawlessLevels": 2,
+      "dailyChallengesCompleted": 1
+    },
+    "lastLevelPlayed": 9
+  },
+  "leaderboard": [
+    {
+      "rank": 1,
+      "name": "شاهین اصفهانی",
+      "stars": 128,
+      "level": 42,
+      "title": "معمار سلطنتی"
+    },
+    {
+      "rank": 2,
+      "name": "نگین شیرازی",
+      "stars": 114,
+      "level": 38,
+      "title": "استاد میناکار"
+    },
+    {
+      "rank": 3,
+      "name": "آرش کیانی",
+      "stars": 95,
+      "level": 32,
+      "title": "استاد قلم‌زنی"
+    },
+    {
+      "rank": 4,
+      "name": "امیرکبیر سلطنتی (شما)",
+      "stars": 12,
+      "level": 14,
+      "title": "شاگرد زرگر"
+    },
+    {
+      "rank": 5,
+      "name": "سهراب دمشقی",
+      "stars": 10,
+      "level": 3,
+      "title": "شاگرد بازار"
+    }
+  ],
+  "shopItems": [
+    {
+      "id": "MINAKARI",
+      "type": "nutSkin",
+      "nameFa": "پوشش میناکاری اصفهان",
+      "nameEn": "Isfahan Minakari Enamel",
+      "price": 0,
+      "unlocked": true,
+      "descFa": "لعاب فیروزه‌ای و نقوش اسلیمی زرکوب"
+    },
+    {
+      "id": "FIRUZEH_KOOBI",
+      "type": "nutSkin",
+      "nameFa": "پوشش فیروزه‌کوبی نیشابور",
+      "nameEn": "Nishapur Turquoise Inlay",
+      "price": 600,
+      "unlocked": false,
+      "descFa": "تکه‌های تراش‌خورده فیروزه بر پایه مس جلا داده شده"
+    },
+    {
+      "id": "KHATAM",
+      "type": "nutSkin",
+      "nameFa": "پوشش خاتم‌کاری شاهی",
+      "nameEn": "Royal Khatam Marquetry",
+      "price": 1200,
+      "unlocked": false,
+      "descFa": "هندسه‌های طلایی و چوب آبنوس کهن"
+    },
+    {
+      "id": "DAMASCUS_STEEL",
+      "type": "boltSkin",
+      "nameFa": "میله‌های فولاد دمشقی",
+      "nameEn": "Damascus Steel Rods",
+      "price": 450,
+      "unlocked": true,
+      "descFa": "فولاد مواج پرپیچ و تاب دمشقی"
+    },
+    {
+      "id": "ORSI_NIGHT",
+      "type": "backdrop",
+      "nameFa": "تالار ارسی در شب مهتابی",
+      "nameEn": "Moonlit Orsi Palace",
+      "price": 800,
+      "unlocked": false,
+      "descFa": "پرتوهای سیمین ماه در مقرنس‌های قصر"
+    }
+  ]
+}
