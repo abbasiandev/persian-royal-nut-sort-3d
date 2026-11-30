@@ -19,6 +19,9 @@ const filesToBundle = {
     '/index.html': { path: 'index.html', type: 'text/html; charset=utf-8' },
     '/styles.css': { path: 'styles.css', type: 'text/css; charset=utf-8' },
     '/js/three.min.js': { path: 'js/three.min.js', type: 'application/javascript; charset=utf-8' },
+    '/js/core/config.js': { path: 'js/core/config.js', type: 'application/javascript; charset=utf-8' },
+    '/js/core/rules.js': { path: 'js/core/rules.js', type: 'application/javascript; charset=utf-8' },
+    '/js/core/state.js': { path: 'js/core/state.js', type: 'application/javascript; charset=utf-8' },
     '/js/audio.js': { path: 'js/audio.js', type: 'application/javascript; charset=utf-8' },
     '/js/levels.js': { path: 'js/levels.js', type: 'application/javascript; charset=utf-8' },
     '/js/api.js': { path: 'js/api.js', type: 'application/javascript; charset=utf-8' },
@@ -26,6 +29,8 @@ const filesToBundle = {
     '/js/bolt.js': { path: 'js/bolt.js', type: 'application/javascript; charset=utf-8' },
     '/js/fx.js': { path: 'js/fx.js', type: 'application/javascript; charset=utf-8' },
     '/js/scene.js': { path: 'js/scene.js', type: 'application/javascript; charset=utf-8' },
+    '/js/adapters/hudView.js': { path: 'js/adapters/hudView.js', type: 'application/javascript; charset=utf-8' },
+    '/js/usecases/gameUseCases.js': { path: 'js/usecases/gameUseCases.js', type: 'application/javascript; charset=utf-8' },
     '/js/game.js': { path: 'js/game.js', type: 'application/javascript; charset=utf-8' }
 };
 

@@ -1,8 +1,9 @@
-// Frontend API Bridge for Persian Nut Sort Game
+// Frontend API & Storage / Solver Bridge for Persian Nut Sort Game
+// Clean Architecture Adapter Layer: IProfileRepository & ISolverAdapter
 
 class GameAPI {
     constructor() {
-        this.baseUrl = window.location.origin;
+        this.baseUrl = typeof window !== 'undefined' && window.location ? window.location.origin : '';
         this.isOnline = true;
     }
 
@@ -35,34 +36,33 @@ class GameAPI {
             return data;
         } catch (e) {
             console.warn('API offline, loading local profile:', e.message);
-                return localData || {
-                    name: 'استاد پارسی',
-                    title: 'شاگرد زرگر',
-                    coins: 500,
-                    level: 1,
-                    xp: 150,
+            return localData || {
+                name: 'استاد پارسی',
+                title: 'شاگرد زرگر (Goldsmith Apprentice)',
+                coins: 500,
+                level: 1,
+                xp: 150,
                 stars: 12,
-                    lastLevelPlayed: 1,
-                    highestLevel: 1
-                };
-            }
+                lastLevelPlayed: 1,
+                highestLevel: 1
+            };
         }
+    }
 
     async saveProfile(profileData) {
-            // Merge with existing local profile
-            let merged = { ...profileData };
-            try {
-                const prev = localStorage.getItem('royal_nut_profile');
-                if (prev) merged = { ...JSON.parse(prev), ...profileData };
-            } catch (e) { }
+        let merged = { ...profileData };
+        try {
+            const prev = localStorage.getItem('royal_nut_profile');
+            if (prev) merged = { ...JSON.parse(prev), ...profileData };
+        } catch (e) { }
 
-            localStorage.setItem('royal_nut_profile', JSON.stringify(merged));
-            try {
-                const res = await fetch(`${this.baseUrl}/api/profile/save`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+        localStorage.setItem('royal_nut_profile', JSON.stringify(merged));
+        try {
+            const res = await fetch(`${this.baseUrl}/api/profile/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(merged)
-                });
+            });
             if (res.ok) {
                 const updated = await res.json();
                 localStorage.setItem('royal_nut_profile', JSON.stringify(updated));
@@ -72,9 +72,19 @@ class GameAPI {
         return merged;
     }
 
-    async getHint(bolts) {
+    saveLastLevelPlayed(levelIndex) {
         try {
-            const state = bolts.map(b => b.stack.map(n => n.colorKey));
+            localStorage.setItem('persian_nut_last_level', levelIndex);
+            this.saveProfile({ lastLevelPlayed: levelIndex });
+        } catch (e) { }
+    }
+
+    async getHint(bolts) {
+        const state = Array.isArray(bolts[0])
+            ? bolts
+            : bolts.map(b => (b.stack || []).map(n => n.colorKey || n));
+
+        try {
             const res = await fetch(`${this.baseUrl}/api/solver/hint`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -84,20 +94,29 @@ class GameAPI {
             return await res.json();
         } catch (e) {
             // Local client-side heuristic hint fallback
-            return this.calculateLocalHint(bolts);
+            return this.calculateLocalHint(state);
         }
     }
 
     async checkDeadlock(bolts) {
+        const state = Array.isArray(bolts[0])
+            ? bolts
+            : bolts.map(b => (b.stack || []).map(n => n.colorKey || n));
+
         try {
-            const state = bolts.map(b => b.stack.map(n => n.colorKey));
             const res = await fetch(`${this.baseUrl}/api/solver/check-deadlock`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ bolts: state })
             });
+            if (!res.ok) throw new Error('Deadlock API error');
             return await res.json();
         } catch (e) {
+            // Local mathematical deadlock evaluation
+            if (typeof NutSortRules !== 'undefined') {
+                const isDeadlock = NutSortRules.isDeadlock(state);
+                return { isDeadlock, legalMovesCount: isDeadlock ? 0 : 1 };
+            }
             return { isDeadlock: false, legalMovesCount: 1 };
         }
     }
@@ -146,18 +165,18 @@ class GameAPI {
         }
     }
 
-    calculateLocalHint(bolts) {
-        for (let from = 0; from < bolts.length; from++) {
-            const sFrom = bolts[from].stack;
+    calculateLocalHint(boardState) {
+        for (let from = 0; from < boardState.length; from++) {
+            const sFrom = boardState[from];
             if (sFrom.length === 0) continue;
-            const topColor = sFrom[sFrom.length - 1].colorKey;
+            const topColor = sFrom[sFrom.length - 1];
 
-            for (let to = 0; to < bolts.length; to++) {
+            for (let to = 0; to < boardState.length; to++) {
                 if (from === to) continue;
-                const sTo = bolts[to].stack;
+                const sTo = boardState[to];
                 if (sTo.length >= 4) continue;
 
-                if (sTo.length === 0 || sTo[sTo.length - 1].colorKey === topColor) {
+                if (sTo.length === 0 || sTo[sTo.length - 1] === topColor) {
                     return {
                         hasHint: true,
                         optimalMove: { from, to, count: 1, color: topColor }

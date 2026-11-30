@@ -1,0 +1,295 @@
+/**
+ * Persian Royal Nut Sort 3D - 2D DOM HUD & Modal View Presenter
+ * Clean Architecture Interface Adapter Layer: Pure DOM Presenter.
+ * Dispatches UI interactions to GameUseCases and updates DOM reactively.
+ * Zero game rules logic, zero 3D Three.js logic.
+ */
+
+(function (global) {
+    'use strict';
+
+    class DOMHUDView {
+        constructor(config) {
+            this.config = config || global.GameConfig;
+            this.timerPool = new Set();
+            this.activeToastTimer = null;
+            this.coinRollInterval = null;
+        }
+
+        // ====================================================================
+        // Timer Management (Prevents Timer Leaks & Races)
+        // ====================================================================
+
+        safeTimeout(fn, delay) {
+            const id = setTimeout(() => {
+                this.timerPool.delete(id);
+                fn();
+            }, delay);
+            this.timerPool.add(id);
+            return id;
+        }
+
+        clearAllTimers() {
+            this.timerPool.forEach(id => clearTimeout(id));
+            this.timerPool.clear();
+            if (this.activeToastTimer) {
+                clearTimeout(this.activeToastTimer);
+                this.activeToastTimer = null;
+            }
+            if (this.coinRollInterval) {
+                clearInterval(this.coinRollInterval);
+                this.coinRollInterval = null;
+            }
+        }
+
+        // ====================================================================
+        // HUD Updates
+        // ====================================================================
+
+        renderLevelInfo(snapshot) {
+            const titleEl = document.getElementById('level-title');
+            if (titleEl) {
+                titleEl.textContent = snapshot.levelTitleFa || `مرحله ${global.toPersianDigits(snapshot.levelId)}`;
+            }
+            this.updateMovesDisplay(snapshot.movesCount, snapshot.minMovesTarget);
+            this.updateProfileDisplay(snapshot.profile);
+            this.toggleDeadlockBanner(snapshot.isDeadlock);
+            this.toggleModal('win-modal', false);
+        }
+
+        updateMovesDisplay(movesCount, targetMoves) {
+            const moveEl = document.getElementById('moves-count');
+            if (!moveEl) return;
+
+            let stars = 3;
+            if (movesCount > targetMoves + this.config.ECONOMY.STAR_2_DELTA) stars = 1;
+            else if (movesCount > targetMoves + this.config.ECONOMY.STAR_3_DELTA) stars = 2;
+
+            const starsText = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+            const movesFa = global.toPersianDigits(movesCount);
+            const targetFa = global.toPersianDigits(targetMoves);
+
+            moveEl.innerHTML = `حرکت: <strong>${movesFa}</strong> <span style="opacity:0.65;">(هدف: ${targetFa})</span> &nbsp;|&nbsp; <span style="color:${this.config.COLORS.GOLDEN_HEX_STRING};">${starsText}</span>`;
+        }
+
+        updateProfileDisplay(profile) {
+            const currentName = profile.name || this.config.STRINGS_FA.DEFAULT_PLAYER_NAME;
+
+            document.querySelectorAll('#player-display-name, .player-name-val').forEach(el => {
+                el.textContent = currentName;
+            });
+
+            document.querySelectorAll('.player-coins').forEach(el => {
+                el.textContent = global.toPersianDigits(profile.coins || 0);
+            });
+
+            document.querySelectorAll('.player-title').forEach(el => {
+                el.textContent = profile.title || '';
+            });
+
+            document.querySelectorAll('.player-level').forEach(el => {
+                el.textContent = `سطح ${global.toPersianDigits(profile.level || 1)}`;
+            });
+        }
+
+        updateBoosterState(extraBoltsCount) {
+            const btn = document.getElementById('btn-add-bolt');
+            if (btn && extraBoltsCount >= this.config.PHYSICS.MAX_EXTRA_BOLTS) {
+                btn.classList.add('disabled');
+                btn.style.opacity = '0.5';
+            } else if (btn) {
+                btn.classList.remove('disabled');
+                btn.style.opacity = '1.0';
+            }
+        }
+
+        // ====================================================================
+        // Notifications & Toasts
+        // ====================================================================
+
+        showToast(message, duration) {
+            const dur = duration || this.config.ANIMATION.TOAST_DEFAULT_DURATION_MS;
+            const toast = document.getElementById('royal-toast');
+            const msgEl = document.getElementById('toast-message');
+            if (!toast || !msgEl) return;
+
+            msgEl.textContent = message;
+            toast.classList.remove('hidden');
+
+            if (this.activeToastTimer) clearTimeout(this.activeToastTimer);
+            this.activeToastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                this.activeToastTimer = null;
+            }, dur);
+        }
+
+        // ====================================================================
+        // Deadlock & Hints
+        // ====================================================================
+
+        toggleDeadlockBanner(show) {
+            const banner = document.getElementById('deadlock-banner');
+            if (banner) {
+                if (show) banner.classList.remove('hidden');
+                else banner.classList.add('hidden');
+            }
+        }
+
+        showHintBadge(fromIdx, toIdx) {
+            const badge = document.getElementById('hint-tooltip');
+            if (!badge) return;
+
+            const fromFa = global.toPersianDigits(fromIdx + 1);
+            const toFa = global.toPersianDigits(toIdx + 1);
+            badge.textContent = this.config.STRINGS_FA.HINT_MOVE_TEMPLATE(fromFa, toFa);
+            badge.classList.remove('hidden');
+
+            this.safeTimeout(() => {
+                badge.classList.add('hidden');
+            }, this.config.ANIMATION.HINT_BANNER_TIMEOUT_MS);
+        }
+
+        hideHintBadge() {
+            const badge = document.getElementById('hint-tooltip');
+            if (badge) badge.classList.add('hidden');
+        }
+
+        // ====================================================================
+        // Modals Management
+        // ====================================================================
+
+        toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                if (show) modal.classList.remove('hidden');
+                else modal.classList.add('hidden');
+            }
+        }
+
+        showVictoryModal(stars, totalReward, onClaimRewards) {
+            const starEl = document.getElementById('win-stars');
+            if (starEl) {
+                starEl.innerHTML = '';
+                for (let i = 0; i < 3; i++) {
+                    const sSpan = document.createElement('span');
+                    sSpan.className = 'win-star-item ' + (i < stars ? 'earned' : 'empty');
+                    sSpan.textContent = i < stars ? '★' : '☆';
+                    starEl.appendChild(sSpan);
+                }
+            }
+
+            // Sequential Dopamine Star Popping
+            this.safeTimeout(() => {
+                const starItems = document.querySelectorAll('.win-star-item.earned');
+                starItems.forEach((item, idx) => {
+                    this.safeTimeout(() => {
+                        item.classList.add('pop-active');
+                        if (global.sounds?.playStarPop) global.sounds.playStarPop(idx);
+                        if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.STAR_POP);
+                    }, idx * this.config.ANIMATION.STAR_POP_STAGGER_MS);
+                });
+            }, this.config.ANIMATION.STAR_POP_INITIAL_DELAY_MS);
+
+            // Rolling coin reward counter
+            const coinEl = document.getElementById('win-coins-earned');
+            let currentCount = 0;
+            const increment = Math.ceil(totalReward / 12);
+
+            if (this.coinRollInterval) clearInterval(this.coinRollInterval);
+            this.coinRollInterval = setInterval(() => {
+                currentCount += increment;
+                if (currentCount >= totalReward) {
+                    currentCount = totalReward;
+                    clearInterval(this.coinRollInterval);
+                    this.coinRollInterval = null;
+                }
+                if (global.sounds?.playCoinTick) global.sounds.playCoinTick();
+                if (coinEl) {
+                    coinEl.textContent = `+${global.toPersianDigits(currentCount)} ${this.config.STRINGS_FA.COINS_EARNED_SUFFIX}`;
+                }
+            }, this.config.ANIMATION.COIN_ROLL_INTERVAL_MS);
+
+            this.safeTimeout(() => {
+                this.toggleModal('win-modal', true);
+                if (onClaimRewards) onClaimRewards();
+            }, this.config.ANIMATION.MODAL_OPEN_DELAY_MS);
+        }
+
+        openWelcomeModal(isEditMode, currentLevel, currentName) {
+            const modal = document.getElementById('welcome-modal');
+            const titleEl = document.getElementById('welcome-modal-title');
+            const descEl = document.getElementById('welcome-modal-desc');
+            const inputEl = document.getElementById('player-name-input');
+            const resumeBox = document.getElementById('welcome-resume-box');
+            const resumeText = document.getElementById('welcome-resume-text');
+            const closeBtn = document.getElementById('welcome-close');
+            const saveLabel = document.getElementById('btn-save-name-label');
+
+            if (!modal) return;
+
+            if (isEditMode) {
+                if (titleEl) titleEl.textContent = 'ویرایش نام و شناسنامه استاد شاهی';
+                if (descEl) descEl.textContent = 'می‌توانید نام یا لقب خود را در هر زمان تغییر دهید تا در کارگاه، خزانه و تالار بزرگان ثبت گردد:';
+                if (inputEl) inputEl.value = currentName || '';
+                if (resumeBox) resumeBox.classList.add('hidden');
+                if (closeBtn) closeBtn.classList.remove('hidden');
+                if (saveLabel) saveLabel.textContent = '✨ ثبت و ذخیره نام جدید';
+            } else {
+                if (titleEl) titleEl.textContent = 'به بازی مهره‌چین سلطنتی پارسی خوش آمدید';
+                if (descEl) descEl.textContent = 'لطفاً نام یا لقب شاهی خود را وارد نمایید تا تمام دستاوردها، سکه‌ها و پیشرفت مراحل شما در این مرورگر جاودانه ثبت شود:';
+                if (inputEl) inputEl.value = '';
+                if (currentLevel && currentLevel > 1 && resumeBox && resumeText) {
+                    resumeText.innerHTML = `ادامه از آخرین مرحله ذخیره‌شده: <strong>مرحله ${global.toPersianDigits(currentLevel)}</strong>`;
+                    resumeBox.classList.remove('hidden');
+                } else if (resumeBox) {
+                    resumeBox.classList.add('hidden');
+                }
+                if (closeBtn) closeBtn.classList.add('hidden');
+                if (saveLabel) saveLabel.textContent = '👑 ورود به تالار شاهی و ثبت نام';
+            }
+
+            modal.classList.remove('hidden');
+            this.safeTimeout(() => inputEl?.focus(), 250);
+        }
+
+        renderShopItems(items, onBuyItem) {
+            const listEl = document.getElementById('shop-items-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            (items || []).forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'shop-card';
+
+                const buyBtnHtml = item.unlocked
+                    ? `<button class="equipped-btn" disabled>فعال / مجهز</button>`
+                    : `<button class="buy-btn" data-item-id="${item.id}">${global.toPersianDigits(item.price)} 🪙</button>`;
+
+                card.innerHTML = `
+                    <div class="shop-card-info">
+                        <h4>${item.nameFa}</h4>
+                        <p>${item.descFa}</p>
+                    </div>
+                    <div class="shop-card-action">
+                        ${buyBtnHtml}
+                    </div>
+                `;
+
+                const btn = card.querySelector('.buy-btn');
+                if (btn) {
+                    btn.addEventListener('click', () => onBuyItem(item.id));
+                }
+
+                listEl.appendChild(card);
+            });
+        }
+    }
+
+    // Universal Export
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = DOMHUDView;
+    }
+    if (typeof global !== 'undefined') {
+        global.DOMHUDView = DOMHUDView;
+    }
+})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,4 +1,6 @@
-// Three.js Scene Setup, Lighting, Table Environment, and Camera
+// Ultra-High Resolution 3D Scene Adapter, Lighting, PBR Table Environment, and Camera
+// Clean Architecture 3D View Adapter (ThreeGameView / GameScene)
+// Encapsulates WebGL rendering, mesh life cycle, and tween animations.
 
 class GameScene {
     constructor(canvasContainer) {
@@ -32,11 +34,17 @@ class GameScene {
         this.raycaster = new THREE.Raycaster();
         this.mouse = new THREE.Vector2();
         this.targetCamX = 0;
-        this.targetCamY = 3.2;
+        this.targetCamY = 2.6;
 
         this.boltFactory = new BoltFactory();
         this.nutFactory = new NutFactory();
         this.fx = new FXManager(this.scene);
+
+        // 3D Scene View Entities
+        this.boltMeshes = []; // Array<{ boltIndex, group, posX, nutMeshes: Array<Mesh> }>
+        this.activeAnimations = [];
+        this.onBoltClick = null;
+        this.onEmptySpaceClick = null;
 
         this.setupLighting();
         this.setupEnvironment();
@@ -188,7 +196,6 @@ class GameScene {
         canvas.height = 1152;
         const ctx = canvas.getContext('2d');
 
-        // Pseudo-random deterministic hash helper based on levelIndex
         const pseudoRand = (i) => {
             const x = Math.sin(levelIndex * 127.1 + i * 311.7) * 43758.5453123;
             return x - Math.floor(x);
@@ -222,12 +229,11 @@ class GameScene {
         ctx.fillStyle = lampGrad;
         ctx.fillRect(1260, 120, 788, 900);
 
-        // 4. Procedural Persian Architectural Arch (Changes style smoothly per level!)
+        // 4. Procedural Persian Architectural Arch
         const archType = Math.abs(levelIndex) % 3;
         ctx.save();
 
         if (archType === 0) {
-            // Classic Persian Pointed Arch (طاق جناغی صفوی)
             ctx.strokeStyle = theme.archStroke;
             ctx.lineWidth = 16;
             ctx.beginPath();
@@ -236,7 +242,6 @@ class GameScene {
             ctx.bezierCurveTo(1268, 240, 1708, 420, 1808, 950);
             ctx.stroke();
 
-            // Inner gold filigree line
             ctx.strokeStyle = theme.archInnerStroke;
             ctx.lineWidth = 4;
             ctx.beginPath();
@@ -245,7 +250,6 @@ class GameScene {
             ctx.bezierCurveTo(1248, 280, 1668, 450, 1758, 950);
             ctx.stroke();
         } else if (archType === 1) {
-            // Persian Multi-Foil Toranj Arch (طاق ترنجی و شمسه‌ای)
             ctx.strokeStyle = theme.archStroke;
             ctx.lineWidth = 14;
             ctx.beginPath();
@@ -258,7 +262,6 @@ class GameScene {
             ctx.arc(1024, 880, 645, Math.PI, 0);
             ctx.stroke();
 
-            // Crown cusps
             for (let c = 0; c <= 8; c++) {
                 const angle = Math.PI - (c / 8) * Math.PI;
                 const cx = 1024 + 680 * Math.cos(angle);
@@ -269,7 +272,6 @@ class GameScene {
                 ctx.stroke();
             }
         } else {
-            // Grand Royal Palace Archway with dual side niches
             ctx.strokeStyle = theme.archStroke;
             ctx.lineWidth = 18;
             ctx.beginPath();
@@ -287,7 +289,7 @@ class GameScene {
             ctx.stroke();
         }
 
-        // 5. Hanging Traditional Persian Lanterns (چراغدان‌های سنتی معلق با زنجیر زرین)
+        // 5. Hanging Traditional Persian Lanterns
         const lanternDefs = [
             { x: 340, y: 380, chainLen: 380, scale: 0.85 },
             { x: 1720, y: 360, chainLen: 360, scale: 0.95 },
@@ -295,117 +297,89 @@ class GameScene {
         ];
 
         lanternDefs.forEach(l => {
-            // Golden Hanging Chain
             ctx.strokeStyle = 'rgba(255, 215, 0, 0.28)';
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(l.x, 0);
-            ctx.lineTo(l.x, l.y - 45 * l.scale);
+            ctx.lineTo(l.x, l.chainLen);
             ctx.stroke();
 
-            // Brass Top Dome
-            ctx.fillStyle = '#b38728';
+            ctx.save();
+            ctx.translate(l.x, l.chainLen);
+            ctx.scale(l.scale, l.scale);
+
+            ctx.fillStyle = 'rgba(255, 230, 130, 0.85)';
             ctx.beginPath();
-            ctx.arc(l.x, l.y - 45 * l.scale, 20 * l.scale, Math.PI, 0);
+            ctx.arc(0, 0, 32, 0, Math.PI * 2);
             ctx.fill();
 
-            // Glowing Glass Body
-            const bodyGrad = ctx.createRadialGradient(l.x, l.y, 5 * l.scale, l.x, l.y, 35 * l.scale);
-            bodyGrad.addColorStop(0, '#fff4cc');
-            bodyGrad.addColorStop(0.5, theme.bokehColors[0]);
-            bodyGrad.addColorStop(1, 'rgba(0, 0, 0, 0.3)');
-            ctx.fillStyle = bodyGrad;
+            ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.arc(l.x, l.y, 30 * l.scale, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Lower Crystal / Tassel
-            ctx.fillStyle = '#d4af37';
-            ctx.beginPath();
-            ctx.moveTo(l.x - 10 * l.scale, l.y + 30 * l.scale);
-            ctx.lineTo(l.x + 10 * l.scale, l.y + 30 * l.scale);
-            ctx.lineTo(l.x, l.y + 55 * l.scale);
+            ctx.moveTo(0, -42);
+            ctx.lineTo(26, -16);
+            ctx.lineTo(22, 28);
+            ctx.lineTo(0, 48);
+            ctx.lineTo(-22, 28);
+            ctx.lineTo(-26, -16);
             ctx.closePath();
-            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
         });
 
-        // 6. Scattered Celestial Persian Stardust & Atmospheric Bokeh Orbs
-        for (let i = 0; i < 26; i++) {
-            const bx = 100 + pseudoRand(i * 3) * 1848;
-            const by = 80 + pseudoRand(i * 3 + 1) * 780;
-            const br = 12 + pseudoRand(i * 3 + 2) * 52;
-            const bColor = theme.bokehColors[i % theme.bokehColors.length];
+        // 6. Luxury Persian Arabesque Ceiling Rosettes
+        const rosetteCount = 3;
+        for (let r = 0; r < rosetteCount; r++) {
+            const rx = 360 + r * 650;
+            const ry = 150 + Math.sin(r + levelIndex) * 35;
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.strokeStyle = 'rgba(255, 215, 0, 0.08)';
+            ctx.lineWidth = 2;
 
-            const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, br);
-            bGrad.addColorStop(0, bColor);
+            for (let petal = 0; petal < 12; petal++) {
+                ctx.rotate(Math.PI / 6);
+                ctx.beginPath();
+                ctx.ellipse(0, 48, 12, 36, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // 7. Bokeh Dust Motes & Golden Light Particles
+        for (let i = 0; i < 48; i++) {
+            const bx = pseudoRand(i * 3 + 1) * 2048;
+            const by = pseudoRand(i * 3 + 2) * 1050;
+            const bRadius = 4 + pseudoRand(i * 3 + 3) * 32;
+            const col = theme.bokehColors[i % theme.bokehColors.length];
+
+            const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, bRadius);
+            bGrad.addColorStop(0, col);
             bGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
             ctx.fillStyle = bGrad;
             ctx.beginPath();
-            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.arc(bx, by, bRadius, 0, Math.PI * 2);
             ctx.fill();
-
-            // Twinkling Persian 8-pointed star dust
-            if (i % 3 === 0) {
-                ctx.save();
-                ctx.translate(bx, by);
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-                ctx.lineWidth = 1.8;
-                for (let r = 0; r < 4; r++) {
-                    ctx.rotate(Math.PI / 4);
-                    ctx.beginPath();
-                    ctx.moveTo(-10, 0);
-                    ctx.lineTo(10, 0);
-                    ctx.stroke();
-                }
-                ctx.restore();
-            }
         }
-
-        // 7. Subtle Persian Ceiling Medallion (شمسه‌کاری شاهی)
-        ctx.save();
-        ctx.translate(1024, 210);
-        ctx.strokeStyle = 'rgba(255, 215, 0, 0.08)';
-        ctx.lineWidth = 2.5;
-        for (let r = 0; r < 12; r++) {
-            ctx.rotate(Math.PI / 6);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(24, 42, 0, 80);
-            ctx.quadraticCurveTo(-24, 42, 0, 0);
-            ctx.stroke();
-        }
-        ctx.restore();
-
-        // 8. Cinematic Vignette
-        const vigGrad = ctx.createRadialGradient(1024, 576, 550, 1024, 576, 1280);
-        vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        vigGrad.addColorStop(0.65, 'rgba(0, 0, 0, 0.24)');
-        vigGrad.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
-        ctx.fillStyle = vigGrad;
-        ctx.fillRect(0, 0, 2048, 1152);
 
         ctx.restore();
 
-        const tex = new THREE.CanvasTexture(canvas);
-        if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        return tex;
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        return texture;
     }
 
-    updateThemeBackground(themeKey = 'AMETHYST', levelIndex = 1) {
-        const theme = this.getPalaceTheme(themeKey);
+    updateThemeBackground(dominantColorKey = 'TURQUOISE', levelIndex = 1) {
+        const theme = this.getPalaceTheme(dominantColorKey);
 
-        // Dispose previous texture to prevent memory leaks
-        if (this.currentBgTexture) {
-            this.currentBgTexture.dispose();
+        if (this.bgTexture) {
+            this.bgTexture.dispose();
         }
+        this.bgTexture = this.generateLuxuryBackgroundTexture(dominantColorKey, levelIndex);
+        this.scene.background = this.bgTexture;
 
-        // Generate and assign 100% full-viewport seamless background
-        this.currentBgTexture = this.generateLuxuryBackgroundTexture(themeKey, levelIndex);
-        this.scene.background = this.currentBgTexture;
-
-        // Adapt scene rim lights to harmonize with the level's gem color!
         if (this.leftRimLight) {
             this.leftRimLight.color.setHex(theme.rimLight);
         }
@@ -413,41 +387,40 @@ class GameScene {
             this.rightRimLight.color.setHex(theme.accentLight);
         }
 
-        // Also update HTML canvas container fallback CSS gradient for instant visual cohesion
         const container = document.getElementById('game-container');
-        if (container) {
+        if (container && theme.cssBackground) {
             container.style.background = theme.cssBackground;
         }
+    }
 
-        return theme;
+    updateAtmosphereTheme(dominantColorKey, levelIndex) {
+        this.updateThemeBackground(dominantColorKey, levelIndex);
     }
 
     setupEnvironment() {
-        // 1. Full-screen 100% edge-to-edge Scene Background (NEVER cuts off, NO black bars!)
-        this.currentBgTexture = this.generateLuxuryBackgroundTexture('AMETHYST', 1);
-        this.scene.background = this.currentBgTexture;
+        this.updateThemeBackground('AMETHYST', 1);
 
-        // 2. Realistic Persian Walnut Wood Table (Massive, seamless grounded surface)
         const tableCanvas = document.createElement('canvas');
         tableCanvas.width = 1024;
         tableCanvas.height = 1024;
         const ctx = tableCanvas.getContext('2d');
 
-        // Dark rich polished walnut base with depth
-        const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-        grad.addColorStop(0, '#26140b');
-        grad.addColorStop(0.5, '#3a1f12');
-        grad.addColorStop(1, '#26140b');
-        ctx.fillStyle = grad;
+        const woodGrad = ctx.createRadialGradient(512, 512, 100, 512, 512, 700);
+        woodGrad.addColorStop(0, '#2d150b');
+        woodGrad.addColorStop(0.7, '#180a04');
+        woodGrad.addColorStop(1, '#0c0401');
+        ctx.fillStyle = woodGrad;
         ctx.fillRect(0, 0, 1024, 1024);
 
-        // Wood grain stripes
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-        for (let i = 0; i < 1024; i += 6) {
-            ctx.fillRect(i, 0, 3, 1024);
+        for (let i = 0; i < 28; i++) {
+            const rad = 140 + i * 26;
+            ctx.strokeStyle = `rgba(180, 110, 55, ${0.03 + (i % 3) * 0.015})`;
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.arc(512, 512, rad, 0, Math.PI * 2);
+            ctx.stroke();
         }
 
-        // Soft subtle warm Khatam table runner band
         const runnerGrad = ctx.createLinearGradient(0, 0, 0, 1024);
         runnerGrad.addColorStop(0, 'rgba(100, 20, 30, 0.85)');
         runnerGrad.addColorStop(0.5, 'rgba(130, 25, 40, 0.95)');
@@ -455,7 +428,6 @@ class GameScene {
         ctx.fillStyle = runnerGrad;
         ctx.fillRect(100, 0, 824, 1024);
 
-        // Fine gold Khatam filigree inlay borders
         ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
         ctx.lineWidth = 10;
         ctx.strokeRect(100, 0, 824, 1024);
@@ -468,15 +440,14 @@ class GameScene {
         tableTexture.wrapS = THREE.RepeatWrapping;
         tableTexture.wrapT = THREE.RepeatWrapping;
 
-        // Massive circular/oval table that extends far beyond camera view in all directions
         const tableGeom = new THREE.CylinderGeometry(28, 30, 0.8, 64);
         const tableMat = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.28, // Polished satin sheen
+            roughness: 0.28,
             metalness: 0.14
         });
         const table = new THREE.Mesh(tableGeom, tableMat);
-        table.position.set(0, -0.4, 0); // Top of table is exactly at y = 0
+        table.position.set(0, -0.4, 0);
         table.receiveShadow = true;
         this.scene.add(table);
     }
@@ -484,7 +455,6 @@ class GameScene {
     setupEventListeners() {
         window.addEventListener('resize', () => this.onWindowResize());
 
-        // Pointer move for dynamic 3D camera parallax
         window.addEventListener('pointermove', (e) => {
             const normX = (e.clientX / window.innerWidth) * 2 - 1;
             const normY = (e.clientY / window.innerHeight) * 2 - 1;
@@ -492,7 +462,6 @@ class GameScene {
             this.targetCamY = 2.6 - normY * 0.20;
         });
 
-        // Handle both pointer and touch
         this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     }
 
@@ -501,10 +470,7 @@ class GameScene {
         this.height = this.container.clientHeight || window.innerHeight;
 
         this.camera.aspect = this.width / this.height;
-
-        const boltCount = window.gameController?.bolts?.length || 4;
-        this.updateCameraFraming(boltCount);
-
+        this.updateCameraFraming(this.boltMeshes.length || 4);
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(this.width, this.height);
     }
@@ -520,14 +486,12 @@ class GameScene {
 
         const targetZ = Math.max(7.2, Math.max(reqZforWidth, reqZforHeight));
         this.camera.position.z = targetZ;
-        this.camera.position.y = 2.6; // Eye level across the table
+        this.camera.position.y = 2.6;
         this.camera.lookAt(0, 1.1, 0);
         this.camera.updateProjectionMatrix();
     }
 
     onPointerDown(event) {
-        if (!window.gameController) return;
-
         const rect = this.renderer.domElement.getBoundingClientRect();
         this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -535,32 +499,436 @@ class GameScene {
         this.raycaster.setFromCamera(this.mouse, this.camera);
         const intersects = this.raycaster.intersectObjects(this.scene.children, true);
 
-        let boltFound = false;
         for (let hit of intersects) {
             let obj = hit.object;
-            // Climb up to find userData with boltIndex or currentBolt
+            // Ignore nuts currently flying in animation to prevent race conditions!
+            if (obj.userData && obj.userData.inFlight) continue;
+
             while (obj) {
-                if (obj.userData) {
-                    if (obj.userData.boltIndex !== undefined) {
-                        window.gameController.handleBoltClick(obj.userData.boltIndex);
-                        boltFound = true;
-                        return;
+                if (obj.userData && obj.userData.boltIndex !== undefined) {
+                    if (this.onBoltClick) {
+                        this.onBoltClick(obj.userData.boltIndex);
                     }
-                    if (obj.userData.currentBolt !== undefined) {
-                        window.gameController.handleBoltClick(obj.userData.currentBolt);
-                        boltFound = true;
-                        return;
-                    }
+                    return;
                 }
                 obj = obj.parent;
             }
         }
 
-        // Tapping empty space / background: deselect active nut smoothly
-        if (!boltFound && window.gameController.selectedBoltIndex !== null) {
-            const activeBolt = window.gameController.bolts[window.gameController.selectedBoltIndex];
-            if (activeBolt) {
-                window.gameController.deselectTopBatch(activeBolt);
+        // Tapping empty space / background
+        if (this.onEmptySpaceClick) {
+            this.onEmptySpaceClick();
+        }
+    }
+
+    // ====================================================================
+    // Board Rebuild & Mesh Life Cycle (Driven by SSOT Snapshot)
+    // ====================================================================
+
+    rebuildBoard(snapshot) {
+        // Clear existing 3D elements
+        this.boltMeshes.forEach(b => {
+            this.scene.remove(b.group);
+            b.nutMeshes.forEach(m => this.scene.remove(m));
+        });
+        this.boltMeshes = [];
+        this.activeAnimations = [];
+        this.fx.clearAllSpirals();
+
+        const boltCount = snapshot.bolts.length;
+        const spacing = 1.35;
+        const startX = -((boltCount - 1) * spacing) / 2;
+
+        snapshot.bolts.forEach((nutList, bIdx) => {
+            const posX = startX + bIdx * spacing;
+            const boltGroup = this.boltFactory.createBolt(bIdx, 4);
+            boltGroup.position.set(posX, 0, 0);
+            this.scene.add(boltGroup);
+
+            const nutMeshes = [];
+            nutList.forEach((nutData, sIdx) => {
+                const nutMesh = this.nutFactory.createNut(nutData.colorKey, nutData.isMystery);
+                const nutY = this.boltFactory.getNutY(sIdx);
+                nutMesh.position.set(posX, nutY, 0);
+                nutMesh.userData.boltIndex = bIdx;
+                nutMesh.userData.stackIndex = sIdx;
+                nutMesh.userData.inFlight = false;
+                nutMesh.children.forEach(c => c.userData.boltIndex = bIdx);
+                this.scene.add(nutMesh);
+                nutMeshes.push(nutMesh);
+            });
+
+            this.boltMeshes.push({
+                boltIndex: bIdx,
+                group: boltGroup,
+                posX: posX,
+                nutMeshes: nutMeshes,
+                targetRingMesh: boltGroup.userData.targetRingMesh
+            });
+        });
+
+        this.updateCameraFraming(boltCount);
+        this.onWindowResize();
+    }
+
+    addNewBoltMesh(newBoltIndex, totalBolts) {
+        const spacing = 1.35;
+        const startX = -((totalBolts - 1) * spacing) / 2;
+
+        // Reposition existing bolts
+        this.boltMeshes.forEach((b, idx) => {
+            const posX = startX + idx * spacing;
+            b.posX = posX;
+            b.group.position.x = posX;
+            b.nutMeshes.forEach(m => m.position.x = posX);
+            if (this.fx.activeSpirals.has(b.boltIndex)) {
+                this.fx.removeCompletedSpiral(b.boltIndex);
+                this.fx.createCompletedSpiral(b.boltIndex, new THREE.Vector3(posX, 0, 0));
+            }
+        });
+
+        // Add new empty bolt
+        const newPosX = startX + newBoltIndex * spacing;
+        const newGroup = this.boltFactory.createBolt(newBoltIndex, 4);
+        newGroup.position.set(newPosX, 0, 0);
+        this.scene.add(newGroup);
+
+        this.boltMeshes.push({
+            boltIndex: newBoltIndex,
+            group: newGroup,
+            posX: newPosX,
+            nutMeshes: [],
+            targetRingMesh: newGroup.userData.targetRingMesh
+        });
+
+        this.updateCameraFraming(totalBolts);
+    }
+
+    // ====================================================================
+    // Visual Destination Indicators & Feedback
+    // ====================================================================
+
+    highlightValidDestinations(sourceBoltIndex, matchColor, maxStack) {
+        this.boltMeshes.forEach(b => {
+            if (b.boltIndex === sourceBoltIndex) return;
+            const ring = b.targetRingMesh;
+            if (!ring) return;
+
+            const canAccept = (b.nutMeshes.length < maxStack) && (
+                b.nutMeshes.length === 0 ||
+                b.nutMeshes[b.nutMeshes.length - 1].userData.colorKey === matchColor
+            );
+
+            if (canAccept) {
+                ring.material.color.setHex(0xffd700);
+                ring.material.opacity = 0.85;
+            } else {
+                ring.material.opacity = 0.0;
+            }
+        });
+    }
+
+    clearTargetIndicators() {
+        this.boltMeshes.forEach(b => {
+            if (b.targetRingMesh) {
+                b.targetRingMesh.material.opacity = 0.0;
+                b.targetRingMesh.material.color.setHex(0xffd700);
+            }
+        });
+    }
+
+    flashBoltBaseRingRed(boltIndex) {
+        const bolt = this.boltMeshes[boltIndex];
+        const ring = bolt?.targetRingMesh;
+        if (ring) {
+            ring.material.color.setHex(0xff3838);
+            ring.material.opacity = 0.95;
+            setTimeout(() => {
+                ring.material.opacity = 0.0;
+                ring.material.color.setHex(0xffd700);
+            }, 300);
+        }
+    }
+
+    shakeHoveredNuts() {
+        const liftingAnims = this.activeAnimations.filter(a => a.type === 'linear' || a.isLifted);
+        if (liftingAnims.length === 0) return;
+
+        const startTime = performance.now();
+        const wobbleDuration = 260;
+        const baseXs = liftingAnims.map(a => a.mesh.position.x);
+
+        const wobbleAnim = () => {
+            const elapsed = performance.now() - startTime;
+            if (elapsed < wobbleDuration) {
+                const progress = elapsed / wobbleDuration;
+                const decay = 1 - progress;
+                const offset = Math.sin(progress * Math.PI * 6) * 0.14 * decay;
+                liftingAnims.forEach((anim, i) => {
+                    anim.mesh.position.x = baseXs[i] + offset;
+                });
+                requestAnimationFrame(wobbleAnim);
+            } else {
+                liftingAnims.forEach((anim, i) => {
+                    anim.mesh.position.x = baseXs[i];
+                });
+            }
+        };
+        requestAnimationFrame(wobbleAnim);
+    }
+
+    pulseHintSourceBolt(boltIndex) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (!bolt || bolt.nutMeshes.length === 0) return;
+        const topNut = bolt.nutMeshes[bolt.nutMeshes.length - 1];
+        topNut.position.y += 0.2;
+        setTimeout(() => {
+            if (topNut) topNut.position.y -= 0.2;
+        }, 1500);
+    }
+
+    // ====================================================================
+    // Nut Batch Lift & Drop Animations
+    // ====================================================================
+
+    animateBatchLift(boltIndex, count, onComplete) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (!bolt || bolt.nutMeshes.length < count) return;
+
+        const baseHoverY = this.boltFactory.getHoverY();
+        const batch = bolt.nutMeshes.slice(bolt.nutMeshes.length - count);
+
+        batch.forEach((mesh, idx) => {
+            const hoverY = baseHoverY + idx * 0.44;
+            mesh.userData.inFlight = true;
+            this.activeAnimations.push({
+                mesh: mesh,
+                startPos: mesh.position.clone(),
+                targetPos: new THREE.Vector3(bolt.posX, hoverY, 0),
+                progress: 0,
+                duration: 0.22,
+                type: 'linear',
+                isLifted: true,
+                onComplete: () => {
+                    mesh.userData.inFlight = false;
+                    if (idx === batch.length - 1 && onComplete) onComplete();
+                }
+            });
+        });
+    }
+
+    animateBatchDrop(boltIndex, count, onComplete) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (!bolt || bolt.nutMeshes.length < count) return;
+
+        const batch = bolt.nutMeshes.slice(bolt.nutMeshes.length - count);
+        const startIndex = bolt.nutMeshes.length - count;
+
+        batch.forEach((mesh, idx) => {
+            const originalY = this.boltFactory.getNutY(startIndex + idx);
+            mesh.userData.inFlight = true;
+            this.activeAnimations.push({
+                mesh: mesh,
+                startPos: mesh.position.clone(),
+                targetPos: new THREE.Vector3(bolt.posX, originalY, 0),
+                progress: 0,
+                duration: 0.20,
+                type: 'linear',
+                onComplete: () => {
+                    mesh.userData.inFlight = false;
+                    if (idx === batch.length - 1 && onComplete) onComplete();
+                }
+            });
+        });
+    }
+
+    animateSwitchDrop(boltIndex, count) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (!bolt || bolt.nutMeshes.length < count) return;
+
+        const batch = bolt.nutMeshes.slice(bolt.nutMeshes.length - count);
+        const startIndex = bolt.nutMeshes.length - count;
+
+        batch.forEach((mesh, idx) => {
+            const origY = this.boltFactory.getNutY(startIndex + idx);
+            mesh.userData.inFlight = true;
+            this.activeAnimations.push({
+                mesh: mesh,
+                startPos: mesh.position.clone(),
+                targetPos: new THREE.Vector3(bolt.posX, origY, 0),
+                progress: 0,
+                duration: 0.16,
+                type: 'linear',
+                onComplete: () => {
+                    mesh.userData.inFlight = false;
+                }
+            });
+        });
+    }
+
+    animateExcessReturn(boltIndex, excessCount) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (!bolt) return;
+        const batch = bolt.nutMeshes.slice(bolt.nutMeshes.length - excessCount);
+        const startIndex = bolt.nutMeshes.length - excessCount;
+
+        batch.forEach((mesh, idx) => {
+            const origY = this.boltFactory.getNutY(startIndex + idx);
+            mesh.userData.inFlight = true;
+            this.activeAnimations.push({
+                mesh: mesh,
+                startPos: mesh.position.clone(),
+                targetPos: new THREE.Vector3(bolt.posX, origY, 0),
+                progress: 0,
+                duration: 0.18,
+                type: 'linear',
+                onComplete: () => {
+                    mesh.userData.inFlight = false;
+                }
+            });
+        });
+    }
+
+    // ====================================================================
+    // Cascading Parabolic Flight Move
+    // ====================================================================
+
+    animateCascadingMove({ sourceBoltIndex, targetBoltIndex, transferCount, colorKey, onNutLanded, onComplete }) {
+        const sourceBolt = this.boltMeshes[sourceBoltIndex];
+        const targetBolt = this.boltMeshes[targetBoltIndex];
+        if (!sourceBolt || !targetBolt) return;
+
+        // Pop moving meshes from source bolt view array
+        const movingMeshes = sourceBolt.nutMeshes.splice(sourceBolt.nutMeshes.length - transferCount, transferCount);
+        const startTargetIndex = targetBolt.nutMeshes.length;
+
+        // Push into target bolt view array
+        movingMeshes.forEach((mesh, idx) => {
+            targetBolt.nutMeshes.push(mesh);
+            mesh.userData.boltIndex = targetBoltIndex;
+            mesh.userData.stackIndex = startTargetIndex + idx;
+            mesh.userData.inFlight = true;
+            mesh.children.forEach(c => c.userData.boltIndex = targetBoltIndex);
+        });
+
+        const baseHoverY = this.boltFactory.getHoverY();
+        const colorHex = window.NUT_COLORS[colorKey]?.hex || 0xffffff;
+
+        movingMeshes.forEach((mesh, idx) => {
+            const staggerDelay = idx * 0.08;
+            const targetY = this.boltFactory.getNutY(startTargetIndex + idx);
+            const arcPeak = baseHoverY + 0.55 + idx * 0.2;
+
+            this.activeAnimations.push({
+                mesh: mesh,
+                startX: sourceBolt.posX,
+                endX: targetBolt.posX,
+                hoverY: baseHoverY + idx * 0.44,
+                arcPeak: arcPeak,
+                targetY: targetY,
+                progress: -staggerDelay,
+                duration: 0.42,
+                type: 'arcMove',
+                colorHex: colorHex,
+                onComplete: () => {
+                    mesh.userData.inFlight = false;
+                    mesh.position.set(targetBolt.posX, targetY, 0);
+                    if (onNutLanded) onNutLanded(idx);
+
+                    if (idx === movingMeshes.length - 1 && onComplete) {
+                        onComplete();
+                    }
+                }
+            });
+        });
+    }
+
+    canFastForwardLifting() {
+        return this.activeAnimations.length > 0 && this.activeAnimations.every(a => a.type === 'linear');
+    }
+
+    fastForwardLifting() {
+        const anims = [...this.activeAnimations];
+        this.activeAnimations = [];
+        anims.forEach(anim => {
+            if (anim.targetPos) anim.mesh.position.copy(anim.targetPos);
+            if (anim.mesh.userData) anim.mesh.userData.inFlight = false;
+            if (anim.onComplete) anim.onComplete();
+        });
+    }
+
+    clearAllAnimations() {
+        this.activeAnimations = [];
+    }
+
+    // ====================================================================
+    // FX & Particle Adapters
+    // ====================================================================
+
+    addCompletedSpiral(boltIndex, colorHex) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (bolt) {
+            this.fx.createCompletedSpiral(boltIndex, new THREE.Vector3(bolt.posX, 0, 0), colorHex);
+        }
+    }
+
+    removeCompletedSpiral(boltIndex) {
+        this.fx.removeCompletedSpiral(boltIndex);
+    }
+
+    revealMysteryNutMesh(boltIndex, stackIndex) {
+        const bolt = this.boltMeshes[boltIndex];
+        if (bolt && bolt.nutMeshes[stackIndex]) {
+            this.nutFactory.revealMysteryNut(bolt.nutMeshes[stackIndex]);
+        }
+    }
+
+    spawnVictoryFX() {
+        this.fx.spawnVictoryConfetti();
+    }
+
+    // ====================================================================
+    // Three.js Render & Animation Loop
+    // ====================================================================
+
+    updateAnimations(delta) {
+        for (let i = this.activeAnimations.length - 1; i >= 0; i--) {
+            const anim = this.activeAnimations[i];
+            anim.progress += delta / anim.duration;
+
+            if (anim.progress < 0) continue; // stagger delay
+
+            if (anim.type === 'linear') {
+                const t = Math.min(1, anim.progress);
+                const ease = t * (2 - t);
+                anim.mesh.position.lerpVectors(anim.startPos, anim.targetPos, ease);
+                anim.mesh.rotation.y += delta * 6;
+            } else if (anim.type === 'arcMove') {
+                const t = Math.min(1, anim.progress);
+
+                if (t < 0.6) {
+                    const subT = t / 0.6;
+                    const easeX = Math.sin((subT * Math.PI) / 2);
+                    const currentX = anim.startX + (anim.endX - anim.startX) * easeX;
+                    const arcY = anim.hoverY + Math.sin(subT * Math.PI) * 0.45;
+                    anim.mesh.position.set(currentX, arcY, 0);
+                    anim.mesh.rotation.y += delta * 12;
+                    anim.mesh.rotation.z = (anim.endX - anim.startX) * 0.15 * Math.sin(subT * Math.PI);
+
+                    this.fx.spawnTrailParticle(anim.mesh.position, anim.colorHex);
+                } else {
+                    const subT = (t - 0.6) / 0.4;
+                    const easeY = subT * subT;
+                    const currentY = anim.hoverY + (anim.targetY - anim.hoverY) * easeY;
+                    anim.mesh.position.set(anim.endX, currentY, 0);
+                    anim.mesh.rotation.z = 0;
+                    anim.mesh.rotation.y += delta * 18;
+                }
+            }
+
+            if (anim.progress >= 1) {
+                if (anim.onComplete) anim.onComplete();
+                this.activeAnimations.splice(i, 1);
             }
         }
     }
@@ -569,22 +937,17 @@ class GameScene {
         requestAnimationFrame(this.animate);
         const delta = this.clock.getDelta();
 
-        // Smooth camera parallax damping
         if (this.targetCamX !== undefined) {
             this.camera.position.x += (this.targetCamX - this.camera.position.x) * 0.05;
             this.camera.position.y += (this.targetCamY - this.camera.position.y) * 0.05;
             this.camera.lookAt(0, 1.10, 0);
         }
 
-        // Update FX
         if (this.fx) {
             this.fx.update(delta);
         }
 
-        // Update active animation tweens
-        if (window.gameController) {
-            window.gameController.updateAnimations(delta);
-        }
+        this.updateAnimations(delta);
 
         this.renderer.render(this.scene, this.camera);
     }
