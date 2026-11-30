@@ -215,6 +215,29 @@
             }, this.config.ANIMATION.MODAL_OPEN_DELAY_MS);
         }
 
+        updateSplashProgress(percent, statusText) {
+            const bar = document.getElementById('splash-progress-bar');
+            const text = document.getElementById('splash-status-text');
+            if (bar) bar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+            if (text && statusText) text.textContent = statusText;
+        }
+
+        hideSplash(onComplete) {
+            const splash = document.getElementById('royal-splash');
+            if (!splash) {
+                if (onComplete) onComplete();
+                return;
+            }
+            this.updateSplashProgress(100, 'ورود به تالار شاهی...');
+            this.safeTimeout(() => {
+                splash.classList.add('fade-out');
+                this.safeTimeout(() => {
+                    splash.style.display = 'none';
+                    if (onComplete) onComplete();
+                }, 600);
+            }, 300);
+        }
+
         openWelcomeModal(isEditMode, currentLevel, currentName) {
             const modal = document.getElementById('welcome-modal');
             const titleEl = document.getElementById('welcome-modal-title');

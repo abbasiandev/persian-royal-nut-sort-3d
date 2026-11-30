@@ -102,6 +102,7 @@ class GameController {
     // ====================================================================
 
     async initSession() {
+        this.hud.updateSplashProgress(25, 'بارگذاری مشخصات و خزانه شاهی...');
         const profile = await this.storage.getProfile();
         this.store.updateProfile(profile);
 
@@ -117,22 +118,29 @@ class GameController {
             targetLevel = 4;
         }
 
-        const savedName = localStorage.getItem(this.config.STORAGE_KEYS.PLAYER_NAME);
-        if (savedName && savedName.trim().length >= 2) {
-            const trimmedName = savedName.trim();
-            this.store.updateProfile({ name: trimmedName });
-            this.hud.updateProfileDisplay(this.store.getSnapshot().profile);
-            this.useCases.loadLevel(targetLevel);
+        this.hud.updateSplashProgress(60, 'چینش مهره‌های فیروزه و یاقوت...');
+        this.useCases.loadLevel(targetLevel);
 
-            this.hud.safeTimeout(() => {
-                this.hud.showToast(this.config.STRINGS_FA.WELCOME_BACK_TOAST(trimmedName, window.toPersianDigits(targetLevel)));
-            }, 600);
-        } else {
-            this.useCases.loadLevel(targetLevel);
-            this.hud.safeTimeout(() => {
-                this.hud.openWelcomeModal(false, targetLevel, '');
-            }, 300);
-        }
+        const savedName = localStorage.getItem(this.config.STORAGE_KEYS.PLAYER_NAME);
+
+        this.hud.updateSplashProgress(90, 'آراستن تالار سلطنتی...');
+        this.hud.safeTimeout(() => {
+            this.hud.hideSplash(() => {
+                if (savedName && savedName.trim().length >= 2) {
+                    const trimmedName = savedName.trim();
+                    this.store.updateProfile({ name: trimmedName });
+                    this.hud.updateProfileDisplay(this.store.getSnapshot().profile);
+
+                    this.hud.safeTimeout(() => {
+                        this.hud.showToast(this.config.STRINGS_FA.WELCOME_BACK_TOAST(trimmedName, window.toPersianDigits(targetLevel)));
+                    }, 400);
+                } else {
+                    this.hud.safeTimeout(() => {
+                        this.hud.openWelcomeModal(false, targetLevel, '');
+                    }, 250);
+                }
+            });
+        }, 750);
     }
 
     // ====================================================================

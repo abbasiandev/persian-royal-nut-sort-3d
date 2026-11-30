@@ -57,11 +57,11 @@ class GameScene {
 
     setupLighting() {
         // Soft warm ambient base
-        const ambientLight = new THREE.AmbientLight(0xfff5ea, 0.65);
+        const ambientLight = new THREE.AmbientLight(0xfff5ea, 0.75);
         this.scene.add(ambientLight);
 
-        // Main warm key directional light (Sunset / Palace lantern)
-        const dirLight = new THREE.DirectionalLight(0xffeedd, 1.45);
+        // Main warm key directional light (Sunset / Palace lantern) - balanced to prevent glare clipping
+        const dirLight = new THREE.DirectionalLight(0xffeedd, 1.15);
         dirLight.position.set(4, 9, 7);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 4096;
@@ -405,51 +405,70 @@ class GameScene {
         tableCanvas.height = 1024;
         const ctx = tableCanvas.getContext('2d');
 
-        const woodGrad = ctx.createRadialGradient(512, 512, 100, 512, 512, 700);
-        woodGrad.addColorStop(0, '#2d150b');
-        woodGrad.addColorStop(0.7, '#180a04');
-        woodGrad.addColorStop(1, '#0c0401');
+        // 1. Rich dark antique walnut wood base (Deep, warm luxury wood tones)
+        const woodGrad = ctx.createRadialGradient(512, 512, 80, 512, 512, 650);
+        woodGrad.addColorStop(0, '#1c100a');
+        woodGrad.addColorStop(0.5, '#120904');
+        woodGrad.addColorStop(0.85, '#0a0402');
+        woodGrad.addColorStop(1, '#050201');
         ctx.fillStyle = woodGrad;
         ctx.fillRect(0, 0, 1024, 1024);
 
-        for (let i = 0; i < 28; i++) {
-            const rad = 140 + i * 26;
-            ctx.strokeStyle = `rgba(180, 110, 55, ${0.03 + (i % 3) * 0.015})`;
-            ctx.lineWidth = 14;
+        // Subtle concentric wood growth rings
+        for (let i = 0; i < 32; i++) {
+            const rad = 100 + i * 22;
+            ctx.strokeStyle = `rgba(180, 110, 50, ${0.025 + (i % 3) * 0.015})`;
+            ctx.lineWidth = 10;
             ctx.beginPath();
             ctx.arc(512, 512, rad, 0, Math.PI * 2);
             ctx.stroke();
         }
 
+        // 2. Central Deep Royal Midnight Velvet Inlay with Khatam gold embroidery
         const runnerGrad = ctx.createLinearGradient(0, 0, 0, 1024);
-        runnerGrad.addColorStop(0, 'rgba(100, 20, 30, 0.85)');
-        runnerGrad.addColorStop(0.5, 'rgba(130, 25, 40, 0.95)');
-        runnerGrad.addColorStop(1, 'rgba(100, 20, 30, 0.85)');
+        runnerGrad.addColorStop(0, '#0a101d');
+        runnerGrad.addColorStop(0.3, '#101c33');
+        runnerGrad.addColorStop(0.5, '#142340');
+        runnerGrad.addColorStop(0.7, '#101c33');
+        runnerGrad.addColorStop(1, '#0a101d');
         ctx.fillStyle = runnerGrad;
-        ctx.fillRect(100, 0, 824, 1024);
+        ctx.fillRect(160, 0, 704, 1024);
 
+        // Persian gold embroidery borders (Khatam-Kari filigree)
         ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
-        ctx.lineWidth = 10;
-        ctx.strokeRect(100, 0, 824, 1024);
+        ctx.lineWidth = 8;
+        ctx.strokeRect(160, 0, 704, 1024);
 
-        ctx.strokeStyle = 'rgba(255, 215, 0, 0.55)';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(115, 0, 794, 1024);
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(175, 0, 674, 1024);
+
+        // Corner golden arabesque solar motifs
+        const corners = [[160, 100], [160, 924], [864, 100], [864, 924]];
+        corners.forEach(([cx, cy]) => {
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.7)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+            ctx.fill();
+        });
 
         const tableTexture = new THREE.CanvasTexture(tableCanvas);
         tableTexture.wrapS = THREE.RepeatWrapping;
         tableTexture.wrapT = THREE.RepeatWrapping;
 
-        const tableGeom = new THREE.CylinderGeometry(28, 30, 0.8, 64);
+        const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, 64);
         const tableMat = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.28,
-            metalness: 0.14
+            roughness: 0.65, // Matte satin finish, eliminates glare washout!
+            metalness: 0.08
         });
         const table = new THREE.Mesh(tableGeom, tableMat);
         table.position.set(0, -0.4, 0);
         table.receiveShadow = true;
         this.scene.add(table);
+
+        // Atmospheric Persian Palace Fog to blend distant horizons seamlessly
+        this.scene.fog = new THREE.FogExp2(0x10081a, 0.022);
     }
 
     setupEventListeners() {
