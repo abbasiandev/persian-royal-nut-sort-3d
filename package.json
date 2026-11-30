@@ -7,7 +7,8 @@
     "start": "node backend/server.js",
     "test": "node backend/test_suite.js",
     "check-syntax": "node -c js/*.js backend/*.js",
-    "lint": "node -c js/*.js backend/*.js"
+    "lint": "node -c js/*.js backend/*.js",
+    "build:edge": "node scripts/build_arvan_edge.js"
   },
   "keywords": [
     "nut-sort",
