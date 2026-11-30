@@ -38,7 +38,7 @@ class GameAPI {
             console.warn('API offline, loading local profile:', e.message);
             return localData || {
                 name: 'استاد پارسی',
-                title: 'شاگرد زرگر (Goldsmith Apprentice)',
+                title: 'شاگرد زرگر',
                 coins: 500,
                 level: 1,
                 xp: 150,

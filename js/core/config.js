@@ -131,7 +131,7 @@
         // 9. Persian Localized Messages & Strings
         STRINGS_FA: Object.freeze({
             DEFAULT_PLAYER_NAME: 'استاد پارسی',
-            DEFAULT_TITLE: 'شاگرد زرگر (Goldsmith Apprentice)',
+            DEFAULT_TITLE: 'شاگرد زرگر',
             LEVEL_PREFIX: 'مرحله',
             MOVES_PREFIX: 'حرکت:',
             TARGET_PREFIX: 'هدف:',

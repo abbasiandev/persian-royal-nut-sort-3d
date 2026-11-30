@@ -481,13 +481,25 @@ class GameScene {
         const boltSpan = (count - 1) * 1.35 + 2.2;
 
         const vFovTan = Math.tan((this.camera.fov * Math.PI) / 360);
-        const reqZforWidth = (boltSpan * 0.5) / (vFovTan * Math.max(0.4, this.camera.aspect));
+        const isPortrait = this.camera.aspect < 1.0;
+
+        // In portrait mode on mobile, use ergonomic aspect factor with safe bounds
+        const effectiveAspect = Math.max(0.38, this.camera.aspect);
+        const reqZforWidth = (boltSpan * 0.5) / (vFovTan * effectiveAspect);
         const reqZforHeight = 3.6 / vFovTan;
 
         const targetZ = Math.max(7.2, Math.max(reqZforWidth, reqZforHeight));
         this.camera.position.z = targetZ;
-        this.camera.position.y = 2.6;
-        this.camera.lookAt(0, 1.1, 0);
+
+        if (isPortrait) {
+            // Elevated dynamic eye level to maintain rich 3D tactile perspective and safe margins
+            const elevation = Math.min(1.2, (targetZ - 7.2) * 0.08);
+            this.camera.position.y = 2.6 + elevation;
+            this.camera.lookAt(0, 1.25, 0);
+        } else {
+            this.camera.position.y = 2.6;
+            this.camera.lookAt(0, 1.10, 0);
+        }
         this.camera.updateProjectionMatrix();
     }
 

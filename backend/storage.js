@@ -8,8 +8,8 @@ const DB_PATH = path.join(__dirname, 'data', 'db.json');
 const INITIAL_DB = {
     profile: {
         id: 'user_royal_001',
-        name: 'استاد پارسی (Persian Master)',
-        title: 'شاگرد زرگر (Goldsmith Apprentice)',
+        name: 'استاد پارسی',
+        title: 'شاگرد زرگر',
         level: 1,
         xp: 150,
         coins: 500,
@@ -157,12 +157,12 @@ class StorageEngine {
         this.data.profile.level = newLevel;
 
         const titles = [
-            'شاگرد بازار (Bazaar Apprentice)',
-            'شاگرد زرگر (Goldsmith Apprentice)',
-            'صنعت‌گر ماهر (Craftsman)',
-            'استاد قلم‌زنی (Etching Master)',
-            'استاد میناکار (Minakari Master)',
-            'معمار سلطنتی (Royal Architect)'
+            'شاگرد بازار',
+            'شاگرد زرگر',
+            'صنعت‌گر ماهر',
+            'استاد قلم‌زنی',
+            'استاد میناکار',
+            'معمار سلطنتی'
         ];
         const titleIdx = Math.min(titles.length - 1, newLevel - 1);
         this.data.profile.title = titles[titleIdx];

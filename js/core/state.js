@@ -40,7 +40,7 @@
                     coins: 500,
                     xp: 150,
                     level: 1,
-                    title: 'شاگرد زرگر (Goldsmith Apprentice)',
+                    title: 'شاگرد زرگر',
                     stars: 12,
                     lastLevelPlayed: 1,
                     highestLevel: 1
