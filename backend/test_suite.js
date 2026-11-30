@@ -46,6 +46,8 @@ async function runTestSuite() {
         'js/bolt.js',
         'js/fx.js',
         'js/scene.js',
+        'js/adapters/feedbackAdapter.js',
+        'js/adapters/levelRepository.js',
         'js/adapters/hudView.js',
         'js/usecases/gameUseCases.js',
         'js/game.js',

@@ -1,23 +1,31 @@
 /**
  * Persian Royal Nut Sort 3D - Application Use Cases
- * Clean Architecture Use Case Layer: Business workflows, Concurrency Locks, and Interactors.
- * Coordinates Domain (State & Rules) with Interface Adapters (View3D, HUD, Audio, Storage, Solver).
+ * Clean Architecture Use Case Layer: 100% Textbook Pure Business Logic.
+ * Zero browser Web API dependencies, zero direct DOM/Hardware access, zero global variable reads.
+ * Pure Dependency Inversion (DIP) & Single Responsibility (SRP).
  */
 
 (function (global) {
     'use strict';
 
+    /**
+     * @typedef {Object} GameUseCasesDependencies
+     * @property {GameStateStore} store - Single Source of Truth
+     * @property {NutSortRules} rules - Pure Mathematical Rules
+     * @property {GameConfig} config - Domain Configuration & Dimensions
+     * @property {Object} view3d - 3D Scene View Port (IGameView)
+     * @property {Object} viewHUD - 2D HUD View Port (IHUDView)
+     * @property {Object} audio - Audio Port (IAudioService)
+     * @property {Object} feedback - Device & Haptic Feedback Port (IFeedbackService)
+     * @property {Object} storage - Storage & Progress Port (IProfileRepository)
+     * @property {Object} solver - Puzzle Solver Port (ISolverService)
+     * @property {Object} levelRepo - Level & Palette Port (ILevelRepository)
+     * @property {Function} [scheduler] - Time/Task Scheduler Port (ITimeScheduler)
+     */
+
     class GameUseCases {
         /**
-         * @param {Object} deps
-         * @param {GameStateStore} deps.store
-         * @param {NutSortRules} deps.rules
-         * @param {GameConfig} deps.config
-         * @param {Object} deps.view3d
-         * @param {Object} deps.viewHUD
-         * @param {Object} deps.audio
-         * @param {Object} deps.storage
-         * @param {Object} deps.solver
+         * @param {GameUseCasesDependencies} deps
          */
         constructor(deps) {
             this.store = deps.store;
@@ -26,8 +34,20 @@
             this.view3d = deps.view3d;
             this.viewHUD = deps.viewHUD;
             this.audio = deps.audio;
+            this.feedback = deps.feedback;
             this.storage = deps.storage;
             this.solver = deps.solver;
+            this.levelRepo = deps.levelRepo;
+            this.scheduler = deps.scheduler || ((fn) => fn());
+
+            // Status Enum from State Store
+            this.Status = this.store.constructor.Status || {
+                IDLE: 'IDLE',
+                SELECTING: 'SELECTING',
+                ANIMATING: 'ANIMATING',
+                WON: 'WON',
+                DEADLOCK: 'DEADLOCK'
+            };
         }
 
         // ====================================================================
@@ -37,10 +57,9 @@
         selectBolt(targetBoltIndex) {
             // Concurrency Lock: Reject taps during ongoing animations or modal victory states
             if (!this.store.canAcceptInput()) {
-                // If only lifting linear animation is running, allow fast-forward
                 if (this.view3d.canFastForwardLifting()) {
                     this.view3d.fastForwardLifting();
-                    this.store.releaseAnimationLock(global.GameStatus.IDLE);
+                    this.store.releaseAnimationLock(this.Status.IDLE);
                 } else {
                     return;
                 }
@@ -67,7 +86,7 @@
                 this.store.setSelectedBatch(targetBoltIndex, batch);
 
                 this.audio.playSelect();
-                if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.SELECT);
+                this.feedback.triggerSelect();
 
                 // Show valid destination indicators on other compatible bolts
                 this.view3d.highlightValidDestinations(targetBoltIndex, batch.colorKey, maxStack);
@@ -75,7 +94,7 @@
                 // Trigger 3D batch lift animation
                 if (this.store.acquireAnimationLock()) {
                     this.view3d.animateBatchLift(targetBoltIndex, batch.count, () => {
-                        this.store.releaseAnimationLock(global.GameStatus.SELECTING);
+                        this.store.releaseAnimationLock(this.Status.SELECTING);
                     });
                 }
                 return;
@@ -90,7 +109,7 @@
                 if (this.store.acquireAnimationLock()) {
                     this.view3d.animateBatchDrop(targetBoltIndex, batch.count, () => {
                         this.store.clearSelection();
-                        this.store.releaseAnimationLock(global.GameStatus.IDLE);
+                        this.store.releaseAnimationLock(this.Status.IDLE);
                     });
                 }
                 return;
@@ -100,7 +119,6 @@
             const sourceBoltIndex = snapshot.selectedBoltIndex;
             const sourceColors = snapshot.boltColors[sourceBoltIndex];
             const targetColors = snapshot.boltColors[targetBoltIndex];
-            const matchColor = snapshot.selectedBatch.colorKey;
 
             const canMove = this.rules.canMove(sourceColors, targetColors, maxStack);
 
@@ -116,9 +134,6 @@
             }
         }
 
-        /**
-         * Smoothly puts down current lifted nuts and lifts new target's top nuts
-         */
         switchSelection(sourceBoltIndex, newTargetBoltIndex) {
             const snapshot = this.store.getSnapshot();
             const oldBatch = snapshot.selectedBatch;
@@ -133,7 +148,7 @@
 
                 this.view3d.highlightValidDestinations(newTargetBoltIndex, newBatch.colorKey, this.config.PHYSICS.STACK_MAX);
                 this.view3d.animateBatchLift(newTargetBoltIndex, newBatch.count, () => {
-                    this.store.releaseAnimationLock(global.GameStatus.SELECTING);
+                    this.store.releaseAnimationLock(this.Status.SELECTING);
                 });
             }
         }
@@ -157,7 +172,6 @@
             let colorKey = '';
 
             if (isUndo) {
-                // If undo, transferCount was passed directly or derived from undo payload
                 transferCount = snapshot.lastUndoTransferCount || 1;
                 colorKey = snapshot.boltColors[sourceBoltIndex][snapshot.boltColors[sourceBoltIndex].length - 1];
             } else {
@@ -172,7 +186,6 @@
                 }
             }
 
-            // Play flight audio
             this.audio.playFlight();
 
             // Run 3D cascading flight animation
@@ -183,7 +196,7 @@
                 colorKey,
                 onNutLanded: (idx) => {
                     this.audio.playClink();
-                    if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.LAND);
+                    this.feedback.triggerLand();
                 },
                 onComplete: () => {
                     // Update Single Source of Truth
@@ -203,7 +216,7 @@
                     } else {
                         // Deadlock detection (Sequence-token protected)
                         this.checkDeadlockStatus();
-                        this.store.releaseAnimationLock(global.GameStatus.IDLE);
+                        this.store.releaseAnimationLock(this.Status.IDLE);
                     }
                 }
             });
@@ -225,7 +238,6 @@
                 return;
             }
 
-            // If a batch is currently lifted, deselect it before popping undo
             if (snapshot.selectedBoltIndex !== null) {
                 this.view3d.clearTargetIndicators();
                 this.view3d.animateBatchDrop(snapshot.selectedBoltIndex, snapshot.selectedBatch.count, () => {
@@ -241,7 +253,6 @@
             const lastMove = this.store.popUndoMove();
             if (!lastMove) return;
 
-            // Reverse move: from lastMove.to back to lastMove.from
             const sourceIndex = lastMove.to;
             const targetIndex = lastMove.from;
             const count = lastMove.count;
@@ -264,7 +275,7 @@
                 const { from, to } = snapshot.activeHint;
                 this.clearHint();
                 this.selectBolt(from);
-                setTimeout(() => {
+                this.scheduler(() => {
                     this.selectBolt(to);
                 }, 220);
                 return;
@@ -305,7 +316,7 @@
             const snapshot = this.store.getSnapshot();
             const currentToken = snapshot.sequenceToken;
 
-            // First check locally using pure mathematical rules (instant zero-latency)
+            // Zero-latency mathematical evaluation
             const localDeadlock = this.rules.isDeadlock(snapshot.boltColors, this.config.PHYSICS.STACK_MAX);
             if (localDeadlock) {
                 this.store.setDeadlock(true);
@@ -314,7 +325,6 @@
 
             try {
                 const res = await this.solver.checkDeadlock(snapshot.boltColors);
-                // Discard if token changed
                 if (!this.store.isTokenCurrent(currentToken)) return;
 
                 this.store.setDeadlock(Boolean(res && res.isDeadlock));
@@ -342,7 +352,6 @@
             const newBoltIndex = this.store.addExtraBolt();
             this.audio.playSelect();
 
-            // Reposition existing bolts and spawn new bolt in 3D scene
             this.view3d.addNewBoltMesh(newBoltIndex, this.store.getSnapshot().bolts.length);
             this.viewHUD.updateBoosterState(this.store.getSnapshot().extraBoltsAdded);
         }
@@ -352,38 +361,32 @@
         // ====================================================================
 
         loadLevel(levelIndex, customLevelData = null) {
-            // Cancel all active animations, intervals and timeouts
             this.view3d.clearAllAnimations();
             this.viewHUD.clearAllTimers();
 
-            const levelData = customLevelData || (global.getLevel ? global.getLevel(levelIndex) : global.PRESET_LEVELS[levelIndex]) || global.PRESET_LEVELS[0];
+            // Fetch level via Level Repository abstraction (DIP compliant!)
+            const levelData = customLevelData || this.levelRepo.getLevel(levelIndex);
 
             // Reset Store Single Source of Truth
             this.store.resetBoardForLevel(
                 levelIndex,
-                levelData.titleFa || `مرحله ${global.toPersianDigits(levelIndex)}`,
+                levelData.titleFa || `مرحله ${this.config.STRINGS_FA.LEVEL_PREFIX} ${levelIndex}`,
                 levelData.minMoves || this.config.ECONOMY.DEFAULT_MIN_MOVES,
                 levelData.bolts,
                 levelData.mysteryMap || {}
             );
 
-            // Persist progress to storage
             this.storage.saveLastLevelPlayed(levelIndex);
 
-            // Determine dominant color for atmospheric background
             const dominantColor = this.getDominantPaletteColor(levelData.bolts);
             this.view3d.updateAtmosphereTheme(dominantColor, levelIndex);
-
-            // Rebuild 3D scene from canonical store
             this.view3d.rebuildBoard(this.store.getSnapshot());
 
-            // Check initial completions (e.g. golden helical spirals)
             const snapshot = this.store.getSnapshot();
             snapshot.bolts.forEach((bolt, bIdx) => {
                 this.checkBoltCompletionStatus(bIdx, false);
             });
 
-            // Update 2D HUD
             this.viewHUD.renderLevelInfo(snapshot);
         }
 
@@ -408,21 +411,15 @@
             const coinsEarned = stars * this.config.ECONOMY.COINS_PER_STAR;
 
             this.audio.playWin();
-            if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.VICTORY);
-
-            // Spawn celebration 3D confetti
+            this.feedback.triggerVictory();
             this.view3d.spawnVictoryFX();
 
-            // Update store state to WON
             this.store.setWon(stars, coinsEarned);
 
-            // Persist advanced level progress
             const nextLevel = snapshot.levelId + 1;
             this.storage.saveLastLevelPlayed(nextLevel);
 
-            // Show victory modal with dopamine star popping and coin counter
             this.viewHUD.showVictoryModal(stars, coinsEarned, () => {
-                // Claim reward via storage bridge
                 this.storage.claimWinReward(stars).then(reward => {
                     this.storage.getProfile().then(updatedProfile => {
                         this.store.updateProfile(updatedProfile);
@@ -445,7 +442,7 @@
                 this.store.revealMysteryNut(boltIndex, bolt.length - 1);
                 this.view3d.revealMysteryNutMesh(boltIndex, bolt.length - 1);
                 this.audio.playMysteryReveal();
-                if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.MYSTERY_REVEAL);
+                this.feedback.triggerMysteryReveal();
             }
         }
 
@@ -456,11 +453,12 @@
             const isComplete = this.rules.isBoltComplete(boltColors, maxStack);
 
             if (isComplete) {
-                const colorHex = global.NUT_COLORS[boltColors[0]]?.hex || this.config.COLORS.COMPLETED_GOLD;
+                // Fetch hex color via LevelRepository abstraction
+                const colorHex = this.levelRepo.getColorHex(boltColors[0]) || this.config.COLORS.COMPLETED_GOLD;
                 this.view3d.addCompletedSpiral(boltIndex, colorHex);
                 if (playSound) {
                     this.audio.playBoltComplete();
-                    if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.BOLT_COMPLETE);
+                    this.feedback.triggerBoltComplete();
                 }
             } else {
                 this.view3d.removeCompletedSpiral(boltIndex);
@@ -469,7 +467,7 @@
 
         triggerInvalidMove(targetBoltIndex) {
             this.audio.playError();
-            if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.ERROR);
+            this.feedback.triggerError();
             this.view3d.flashBoltBaseRingRed(targetBoltIndex);
             this.view3d.shakeHoveredNuts();
         }
@@ -491,7 +489,6 @@
         }
     }
 
-    // Universal Export
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = GameUseCases;
     }

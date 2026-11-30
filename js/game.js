@@ -1,10 +1,9 @@
 /**
- * Persian Royal Nut Sort 3D - Main Game Controller & Orchestrator
- * Clean Architecture Orchestrator Layer: Composes Domain, Use Cases, and Interface Adapters.
- * Single Source of Truth (SSOT), 100% SOLID Compliance, Zero Race Conditions.
+ * Persian Royal Nut Sort 3D - Main Game Controller & Composition Root
+ * Clean Architecture Orchestrator Layer: Dependency Injection & System Bootstrap.
+ * Single Source of Truth (SSOT), 100% Textbook Clean Architecture, Zero Leakage.
  */
 
-// Universal Persian Digits global helper (also provided by GameConfig)
 window.toPersianDigits = window.toPersianDigits || function (num) {
     if (num === null || num === undefined) return '';
     const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
@@ -15,19 +14,25 @@ class GameController {
     constructor() {
         this.canvasContainer = document.getElementById('game-container');
 
-        // 1. Core Domain Layer (SSOT & Rules & Config)
+        // 1. Core Domain Layer (SSOT, Rules, Config)
         this.config = window.GameConfig;
         this.rules = window.NutSortRules;
         this.store = new window.GameStateStore();
 
-        // 2. Interface Adapters
+        // 2. Interface Adapters (3D Scene, 2D HUD, Audio, Feedback, Storage, Solver, Levels)
         this.scene = new GameScene(this.canvasContainer);
         this.hud = new window.DOMHUDView(this.config);
         this.audio = window.sounds;
+        this.feedback = new window.DeviceFeedbackAdapter(this.config);
         this.storage = window.api;
         this.solver = window.api;
+        this.levelRepo = new window.LevelRepository({
+            presetLevels: window.PRESET_LEVELS,
+            nutColors: window.NUT_COLORS,
+            levelGenerator: window.getLevel
+        });
 
-        // 3. Application Use Cases
+        // 3. Application Use Cases (Pure Dependency Injection)
         this.useCases = new window.GameUseCases({
             store: this.store,
             rules: this.rules,
@@ -35,8 +40,11 @@ class GameController {
             view3d: this.scene,
             viewHUD: this.hud,
             audio: this.audio,
+            feedback: this.feedback,
             storage: this.storage,
-            solver: this.solver
+            solver: this.solver,
+            levelRepo: this.levelRepo,
+            scheduler: (fn, delay) => this.hud.safeTimeout(fn, delay)
         });
 
         // 4. Wire 3D Scene Callbacks
@@ -97,7 +105,6 @@ class GameController {
         const profile = await this.storage.getProfile();
         this.store.updateProfile(profile);
 
-        // Determine saved level (localStorage or profile)
         const savedLevelStr = localStorage.getItem(this.config.STORAGE_KEYS.LAST_LEVEL);
         let targetLevel = 1;
         if (savedLevelStr) {
@@ -106,7 +113,6 @@ class GameController {
             targetLevel = profile.lastLevelPlayed || profile.highestLevel || 1;
         }
 
-        // Default start at level 4 if user had no previous progress (for immediate rich experience)
         if (!savedLevelStr && targetLevel === 1) {
             targetLevel = 4;
         }
@@ -122,7 +128,6 @@ class GameController {
                 this.hud.showToast(this.config.STRINGS_FA.WELCOME_BACK_TOAST(trimmedName, window.toPersianDigits(targetLevel)));
             }, 600);
         } else {
-            // First time visitor: load level in 3D background and present royal onboarding modal
             this.useCases.loadLevel(targetLevel);
             this.hud.safeTimeout(() => {
                 this.hud.openWelcomeModal(false, targetLevel, '');
@@ -135,7 +140,6 @@ class GameController {
     // ====================================================================
 
     initDOMEvents() {
-        // Core Gameplay Action Buttons
         document.getElementById('btn-undo')?.addEventListener('click', () => this.useCases.undoMove());
         document.getElementById('btn-restart')?.addEventListener('click', () => this.useCases.restartLevel());
         document.getElementById('btn-add-bolt')?.addEventListener('click', () => this.useCases.addExtraBolt());
@@ -147,7 +151,6 @@ class GameController {
         document.getElementById('btn-win-restart')?.addEventListener('click', () => this.useCases.restartLevel());
         document.getElementById('btn-win-next')?.addEventListener('click', () => this.useCases.nextLevel());
 
-        // Deadlock action buttons
         document.getElementById('deadlock-undo')?.addEventListener('click', () => {
             this.hud.toggleDeadlockBanner(false);
             this.useCases.undoMove();
@@ -157,7 +160,6 @@ class GameController {
             this.useCases.addExtraBolt();
         });
 
-        // Player Profile & Name Modal Interactions
         document.getElementById('player-profile-pill')?.addEventListener('click', () => {
             const currentName = this.store.getSnapshot().profile.name;
             this.hud.openWelcomeModal(true, this.currentLevelIndex, currentName);
@@ -175,7 +177,6 @@ class GameController {
             if (e.key === 'Enter') this.savePlayerName();
         });
 
-        // Level Jumper Modal
         document.getElementById('level-badge')?.addEventListener('click', () => {
             this.hud.toggleModal('level-jumper-modal', true);
         });
@@ -191,10 +192,6 @@ class GameController {
             }
         });
     }
-
-    // ====================================================================
-    // User Profile & Name Handlers
-    // ====================================================================
 
     savePlayerName() {
         const inputEl = document.getElementById('player-name-input');
@@ -233,10 +230,6 @@ class GameController {
             this.audio.playSelect();
         }
     }
-
-    // ====================================================================
-    // Sound, Shop, Daily, and Modal Delegators
-    // ====================================================================
 
     toggleSound() {
         const muted = this.audio.toggleMute();
@@ -277,7 +270,6 @@ class GameController {
         }
     }
 
-    // Direct interface proxies for index.html onclick handlers
     loadLevel(levelIndex) {
         this.useCases.loadLevel(levelIndex);
     }
@@ -291,7 +283,6 @@ class GameController {
     }
 }
 
-// Bootstrap Game on DOM Ready
 window.addEventListener('DOMContentLoaded', () => {
     window.gameController = new GameController();
 });

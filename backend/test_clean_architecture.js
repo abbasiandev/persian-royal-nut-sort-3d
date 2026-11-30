@@ -15,6 +15,8 @@ console.log('===================================================================
 const { GameConfig, toPersianDigits } = require('../js/core/config.js');
 const NutSortRules = require('../js/core/rules.js');
 const { GameStateStore, GameStatus } = require('../js/core/state.js');
+const DeviceFeedbackAdapter = require('../js/adapters/feedbackAdapter.js');
+const LevelRepository = require('../js/adapters/levelRepository.js');
 const GameUseCases = require('../js/usecases/gameUseCases.js');
 
 let passedTests = 0;
@@ -94,7 +96,6 @@ test('getContiguousTopBatch correctly identifies contiguous nut stacks', () => {
 });
 
 test('calculateTransferrableCount respects available space', () => {
-    // 3 nuts available in batch, but target only has room for 2
     const targetLength = 2; // max 4 => 2 spaces free
     const transferrable = NutSortRules.calculateTransferrableCount(3, targetLength, 4);
     assert.strictEqual(transferrable, 2);
@@ -172,18 +173,15 @@ test('Atomic Concurrency Lock blocks secondary lock acquisition', () => {
 
     assert.strictEqual(store.canAcceptInput(), true);
 
-    // Acquire lock (starts animation)
     const acquired = store.acquireAnimationLock();
     assert.strictEqual(acquired, true, 'First lock acquisition should succeed');
     assert.strictEqual(store.getStatus(), GameStatus.ANIMATING);
     assert.strictEqual(store.isBusy(), true);
     assert.strictEqual(store.canAcceptInput(), false);
 
-    // Simulate concurrent second tap while ANIMATING
     const concurrentAcquire = store.acquireAnimationLock();
     assert.strictEqual(concurrentAcquire, false, 'Concurrent lock acquisition MUST be rejected to prevent race conditions');
 
-    // Release lock
     store.releaseAnimationLock(GameStatus.IDLE);
     assert.strictEqual(store.getStatus(), GameStatus.IDLE);
     assert.strictEqual(store.canAcceptInput(), true);
@@ -196,7 +194,6 @@ test('Sequence Token increments on board changes to prevent stale async callback
     const initialToken = store.getSnapshot().sequenceToken;
     assert.strictEqual(store.isTokenCurrent(initialToken), true);
 
-    // Board mutation
     store.applyMove(0, 1, 1);
     const newToken = store.getSnapshot().sequenceToken;
     assert(newToken > initialToken, 'Token must increment after move');
@@ -224,9 +221,52 @@ test('Event Bus emits observable events to reactive subscribers', () => {
 });
 
 // -----------------------------------------------------------------------------
-// Test Group 4: Application Use Cases & Race Condition Stress Test
+// Test Group 4: Interface Adapters (Feedback & Level Repository)
 // -----------------------------------------------------------------------------
-console.log('\n⚡ Group 4: Application Use Cases & Concurrency Stress Test');
+console.log('\n🔌 Group 4: Device Feedback & Level Repository Adapters');
+
+test('DeviceFeedbackAdapter encapsulates haptic patterns without errors', () => {
+    const feedback = new DeviceFeedbackAdapter(GameConfig);
+    assert.doesNotThrow(() => feedback.triggerSelect());
+    assert.doesNotThrow(() => feedback.triggerLand());
+    assert.doesNotThrow(() => feedback.triggerError());
+    assert.doesNotThrow(() => feedback.triggerBoltComplete());
+    assert.doesNotThrow(() => feedback.triggerVictory());
+});
+
+test('LevelRepository provides level layouts and colors via clean interface', () => {
+    const repo = new LevelRepository({
+        presetLevels: [
+            null,
+            { id: 1, titleFa: 'مرحله ۱', minMoves: 8, bolts: [['TURQUOISE'], ['TURQUOISE']] }
+        ],
+        nutColors: {
+            TURQUOISE: { hex: 0x00d2d3, nameFa: 'فیروزه‌ای' }
+        }
+    });
+
+    const level1 = repo.getLevel(1);
+    assert.strictEqual(level1.id, 1);
+    assert.strictEqual(level1.bolts.length, 2);
+
+    const hex = repo.getColorHex('TURQUOISE');
+    assert.strictEqual(hex, 0x00d2d3);
+});
+
+// -----------------------------------------------------------------------------
+// Test Group 5: Application Use Cases & Purity Verification
+// -----------------------------------------------------------------------------
+console.log('\n⚡ Group 5: Application Use Cases & Architectural Purity');
+
+test('GameUseCases source code is 100% textbook pure (zero hardware or global leaks)', () => {
+    const useCaseSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'usecases', 'gameUseCases.js'), 'utf8');
+
+    assert(!useCaseSrc.includes('navigator.vibrate'), 'Use Cases must NOT contain direct navigator.vibrate calls');
+    assert(!useCaseSrc.includes('global.NUT_COLORS'), 'Use Cases must NOT reference global.NUT_COLORS');
+    assert(!useCaseSrc.includes('global.PRESET_LEVELS'), 'Use Cases must NOT reference global.PRESET_LEVELS');
+    assert(!useCaseSrc.includes('global.getLevel'), 'Use Cases must NOT reference global.getLevel');
+    assert(!useCaseSrc.includes('setTimeout('), 'Use Cases must NOT invoke bare setTimeout directly');
+});
 
 test('Rapid multi-click storm does not corrupt board state', () => {
     const store = new GameStateStore();
@@ -234,7 +274,6 @@ test('Rapid multi-click storm does not corrupt board state', () => {
     let moveCalls = 0;
     let errorCalls = 0;
 
-    // Mock 3D View Adapter
     const mockView3D = {
         canFastForwardLifting: () => false,
         fastForwardLifting: () => {},
@@ -285,6 +324,15 @@ test('Rapid multi-click storm does not corrupt board state', () => {
         playWin: () => {}
     };
 
+    const mockFeedback = {
+        triggerSelect: () => {},
+        triggerLand: () => {},
+        triggerError: () => {},
+        triggerBoltComplete: () => {},
+        triggerMysteryReveal: () => {},
+        triggerVictory: () => {}
+    };
+
     const mockStorage = {
         saveLastLevelPlayed: () => {},
         getProfile: async () => ({}),
@@ -296,6 +344,11 @@ test('Rapid multi-click storm does not corrupt board state', () => {
         checkDeadlock: async () => ({ isDeadlock: false })
     };
 
+    const mockLevelRepo = {
+        getLevel: () => ({ id: 1, titleFa: 'مرحله ۱', minMoves: 8, bolts: [['TURQUOISE'], []] }),
+        getColorHex: () => 0x00d2d3
+    };
+
     const useCases = new GameUseCases({
         store,
         rules: NutSortRules,
@@ -303,32 +356,31 @@ test('Rapid multi-click storm does not corrupt board state', () => {
         view3d: mockView3D,
         viewHUD: mockHUD,
         audio: mockAudio,
+        feedback: mockFeedback,
         storage: mockStorage,
-        solver: mockSolver
+        solver: mockSolver,
+        levelRepo: mockLevelRepo,
+        scheduler: (fn, delay) => setTimeout(fn, delay)
     });
 
-    // Setup board: Bolt 0 has ['TURQUOISE'], Bolt 1 is empty
     store.resetBoardForLevel(1, 'مرحله ۱', 8, [['TURQUOISE'], []]);
 
-    // 1. First click selects Bolt 0
     useCases.selectBolt(0);
     assert.strictEqual(store.getSnapshot().selectedBoltIndex, 0);
 
-    // 2. Rapidly simulate 50 concurrent click calls on various bolts while animation is in flight
     for (let i = 0; i < 50; i++) {
         useCases.selectBolt(i % 2);
     }
 
-    // Verify that board never becomes corrupt
     const snapshot = store.getSnapshot();
     assert.strictEqual(snapshot.bolts.length, 2, 'Board must maintain exact 2 bolts');
     assert(snapshot.movesCount <= 1, 'Moves count cannot exceed 1 under race condition stress');
 });
 
 // -----------------------------------------------------------------------------
-// Test Group 5: ArvanCloud Edge Bundle Integrity
+// Test Group 6: ArvanCloud Edge Bundle Integrity
 // -----------------------------------------------------------------------------
-console.log('\n🌐 Group 5: ArvanCloud Edge Computing Bundle Verification');
+console.log('\n🌐 Group 6: ArvanCloud Edge Computing Bundle Verification');
 
 test('Edge Worker bundle dist/arvan-edge-bundle.js exists and is non-empty', () => {
     const bundlePath = path.join(__dirname, '..', 'dist', 'arvan-edge-bundle.js');
@@ -337,13 +389,15 @@ test('Edge Worker bundle dist/arvan-edge-bundle.js exists and is non-empty', () 
     assert(stat.size > 500000, `Bundle size must be substantial (${stat.size} bytes)`);
 });
 
-test('Edge Worker bundle contains all clean architecture modules', () => {
+test('Edge Worker bundle contains all clean architecture modules including new adapters', () => {
     const bundlePath = path.join(__dirname, '..', 'dist', 'arvan-edge-bundle.js');
     const content = fs.readFileSync(bundlePath, 'utf8');
 
     assert(content.includes('js/core/config.js'), 'Must contain config.js');
     assert(content.includes('js/core/rules.js'), 'Must contain rules.js');
     assert(content.includes('js/core/state.js'), 'Must contain state.js');
+    assert(content.includes('js/adapters/feedbackAdapter.js'), 'Must contain feedbackAdapter.js');
+    assert(content.includes('js/adapters/levelRepository.js'), 'Must contain levelRepository.js');
     assert(content.includes('js/adapters/hudView.js'), 'Must contain hudView.js');
     assert(content.includes('js/usecases/gameUseCases.js'), 'Must contain gameUseCases.js');
     assert(content.includes('GameStateStore'), 'Must contain GameStateStore');
@@ -352,5 +406,5 @@ test('Edge Worker bundle contains all clean architecture modules', () => {
 });
 
 console.log('\n====================================================================');
-console.log(`🎉 ALL ${passedTests} VERIFICATION TESTS PASSED SUCCESSFULLY!`);
+console.log(`🎉 ALL ${passedTests} TEXTBOOK CLEAN ARCHITECTURE TESTS PASSED!`);
 console.log('====================================================================\n');
