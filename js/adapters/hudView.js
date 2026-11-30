@@ -269,7 +269,7 @@
                     resumeBox.classList.add('hidden');
                 }
                 if (closeBtn) closeBtn.classList.add('hidden');
-                if (saveLabel) saveLabel.textContent = '👑 ورود به تالار شاهی و ثبت نام';
+                if (saveLabel) saveLabel.innerHTML = '<svg class="royal-icon inline-icon"><use href="#icon-crown"/></svg> ورود به تالار شاهی و ثبت نام';
             }
 
             modal.classList.remove('hidden');
@@ -287,7 +287,7 @@
 
                 const buyBtnHtml = item.unlocked
                     ? `<button class="equipped-btn" disabled>فعال / مجهز</button>`
-                    : `<button class="buy-btn" data-item-id="${item.id}">${global.toPersianDigits(item.price)} 🪙</button>`;
+                    : `<button class="buy-btn" data-item-id="${item.id}">${global.toPersianDigits(item.price)} <svg class="royal-icon inline-icon"><use href="#icon-coin"/></svg></button>`;
 
                 card.innerHTML = `
                     <div class="shop-card-info">
@@ -306,6 +306,56 @@
 
                 listEl.appendChild(card);
             });
+        }
+
+        renderTrophyRoom(trophies = [], unlockedIds = []) {
+            const listEl = document.getElementById('trophy-grid-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            trophies.forEach(trophy => {
+                const isUnlocked = unlockedIds.includes(trophy.id);
+                const card = document.createElement('div');
+                card.className = `trophy-card ${isUnlocked ? 'unlocked' : 'locked'}`;
+
+                const statusHtml = isUnlocked
+                    ? '<span class="trophy-badge-status">دریافت شده ✓</span>'
+                    : '<span class="trophy-badge-status"><svg class="royal-icon inline-icon" style="width:13px;height:13px;"><use href="#icon-lock"/></svg> قفل شده</span>';
+
+                card.innerHTML = `
+                    <div class="trophy-card-icon">
+                        <svg class="royal-icon" style="width:26px;height:26px;"><use href="#${trophy.icon || 'icon-trophy'}"/></svg>
+                    </div>
+                    <div class="trophy-card-info" style="flex:1;">
+                        <h4>${trophy.titleFa}</h4>
+                        <p>${trophy.descFa}</p>
+                        ${statusHtml}
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        showTrophyCelebrationModal(trophy, onClaim) {
+            const modal = document.getElementById('trophy-celebration-modal');
+            const titleEl = document.getElementById('celebration-title');
+            const descEl = document.getElementById('celebration-desc');
+            const rewardEl = document.getElementById('celebration-reward');
+            const claimBtn = document.getElementById('btn-claim-trophy');
+
+            if (!modal) return;
+            if (titleEl) titleEl.textContent = `«${trophy.titleFa}»`;
+            if (descEl) descEl.textContent = trophy.descFa;
+            if (rewardEl) rewardEl.textContent = `+${global.toPersianDigits(trophy.rewardCoins || 50)} سکه شاهی پاداش افتخار`;
+
+            const claimHandler = () => {
+                modal.classList.add('hidden');
+                claimBtn.removeEventListener('click', claimHandler);
+                if (typeof onClaim === 'function') onClaim();
+            };
+
+            claimBtn?.addEventListener('click', claimHandler);
+            modal.classList.remove('hidden');
         }
     }
 

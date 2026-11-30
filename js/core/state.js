@@ -43,7 +43,8 @@
                     title: 'شاگرد زرگر',
                     stars: 12,
                     lastLevelPlayed: 1,
-                    highestLevel: 1
+                    highestLevel: 1,
+                    unlockedTrophies: []
                 }
             };
         }

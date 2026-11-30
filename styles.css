@@ -1361,3 +1361,153 @@ body {
         margin: 0;
     }
 }
+
+/* ==================================================================== */
+/* Vector Royal SVG Icons (Zero AI Emojis)                             */
+/* ==================================================================== */
+.royal-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+    transition: transform 0.18s ease;
+}
+
+.royal-icon.inline-icon {
+    width: 15px;
+    height: 15px;
+    vertical-align: -2px;
+    margin: 0 3px;
+}
+
+.icon-btn .royal-icon {
+    width: 19px;
+    height: 19px;
+}
+
+.action-btn .royal-icon {
+    width: 22px;
+    height: 22px;
+    margin-bottom: 2px;
+}
+
+.splash-emblem .royal-icon {
+    width: 64px;
+    height: 64px;
+    filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.8));
+}
+
+.welcome-crown .royal-icon,
+.celebration-trophy .royal-icon {
+    width: 56px;
+    height: 56px;
+    filter: drop-shadow(0 0 16px rgba(255, 215, 0, 0.7));
+}
+
+/* ==================================================================== */
+/* Royal Persian Trophy Room & Celebration Modals                       */
+/* ==================================================================== */
+.trophy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.trophy-card {
+    background: rgba(11, 26, 48, 0.85);
+    border: 1.5px solid rgba(212, 175, 55, 0.3);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: right;
+    transition: all 0.25s ease;
+}
+
+.trophy-card.unlocked {
+    border-color: var(--gold-primary);
+    background: linear-gradient(135deg, rgba(20, 40, 75, 0.95), rgba(11, 26, 48, 0.9));
+    box-shadow: 0 4px 18px rgba(212, 175, 55, 0.2);
+}
+
+.trophy-card.locked {
+    opacity: 0.55;
+    filter: grayscale(0.8);
+}
+
+.trophy-card-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(255, 215, 0, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.trophy-card.unlocked .trophy-card-icon {
+    background: radial-gradient(circle, rgba(255, 215, 0, 0.25), rgba(212, 175, 55, 0.08));
+    border-color: var(--gold-primary);
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.35);
+}
+
+.trophy-card-info h4 {
+    font-family: var(--font-game);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--gold-light);
+    margin-bottom: 4px;
+}
+
+.trophy-card-info p {
+    font-size: 0.78rem;
+    color: #cfd8dc;
+    line-height: 1.35;
+    margin-bottom: 6px;
+}
+
+.trophy-badge-status {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    display: inline-block;
+}
+
+.trophy-card.unlocked .trophy-badge-status {
+    background: rgba(16, 172, 132, 0.2);
+    color: #1dd1a1;
+    border: 1px solid rgba(16, 172, 132, 0.4);
+}
+
+.trophy-card.locked .trophy-badge-status {
+    background: rgba(255, 255, 255, 0.08);
+    color: #90a4ae;
+}
+
+.celebration-modal-card {
+    text-align: center;
+    padding: 28px 24px;
+    background: radial-gradient(circle at 50% 20%, rgba(35, 18, 55, 0.98), rgba(11, 26, 48, 0.98));
+    border: 2px solid var(--gold-primary);
+    box-shadow: 0 0 40px rgba(255, 215, 0, 0.4);
+}
+
+.celebration-trophy {
+    margin: 0 auto 16px;
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle, rgba(255, 215, 0, 0.3), transparent 70%);
+    animation: royalPulseGlow 2s infinite ease-in-out;
+}

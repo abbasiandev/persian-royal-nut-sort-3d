@@ -12,12 +12,146 @@
 </head>
 
 <body>
+    <!-- Royal Persian SVG Vector Symbol Definitions (Zero AI Emojis) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+        <defs>
+            <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff0a0"/>
+                <stop offset="45%" stop-color="#ffd700"/>
+                <stop offset="100%" stop-color="#b78c18"/>
+            </linearGradient>
+            <linearGradient id="silverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="50%" stop-color="#d1d5db"/>
+                <stop offset="100%" stop-color="#9ca3af"/>
+            </linearGradient>
+
+            <symbol id="icon-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 18h18l-1.5-11-4.5 5-3-7-3 7-4.5-5L3 18z" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <circle cx="3" cy="7" r="1.5" fill="#ffd700" stroke="none"/>
+                <circle cx="8" cy="12" r="1.5" fill="#00d2d3" stroke="none"/>
+                <circle cx="12" cy="5" r="1.8" fill="#ee5253" stroke="none"/>
+                <circle cx="16" cy="12" r="1.5" fill="#00d2d3" stroke="none"/>
+                <circle cx="21" cy="7" r="1.5" fill="#ffd700" stroke="none"/>
+                <line x1="3" y1="20" x2="21" y2="20" stroke="#ffd700" stroke-width="2"/>
+            </symbol>
+
+            <symbol id="icon-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" stroke="#ffd700"/>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" stroke="#ffd700"/>
+                <path d="M4 4h16v6a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6V4z" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <path d="M12 16v4" stroke="#ffd700" stroke-width="2"/>
+                <path d="M8 20h8" stroke="#ffd700" stroke-width="2"/>
+                <circle cx="12" cy="10" r="1.8" fill="#ee5253" stroke="none"/>
+            </symbol>
+
+            <symbol id="icon-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <circle cx="12" cy="12" r="6.5" stroke="#b78c18" stroke-dasharray="2 2"/>
+                <path d="M12 8v8M9.5 10.5h5" stroke="#7a5a07" stroke-width="1.6" stroke-linecap="round"/>
+            </symbol>
+
+            <symbol id="icon-palace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 21h18M5 21V10M19 21V10M9 21V10M15 21V10" stroke="#ffd700"/>
+                <path d="M2 10h20l-2-4H4l-2 4z" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <path d="M12 2l8 4H4l8-4z" fill="#d4af37" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="17" rx="2" fill="rgba(212, 175, 55, 0.15)" stroke="#ffd700"/>
+                <line x1="16" y1="2" x2="16" y2="5" stroke="#ffd700"/>
+                <line x1="8" y1="2" x2="8" y2="5" stroke="#ffd700"/>
+                <line x1="3" y1="9" x2="21" y2="9" stroke="#ffd700"/>
+                <circle cx="8.5" cy="13.5" r="1" fill="#00d2d3"/>
+                <circle cx="12" cy="13.5" r="1" fill="#ffd700"/>
+                <circle cx="15.5" cy="13.5" r="1" fill="#ee5253"/>
+            </symbol>
+
+            <symbol id="icon-restart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" stroke="#ffd700"/>
+                <polyline points="21 3 21 8 16 8" stroke="#ffd700"/>
+                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" stroke="#ffd700"/>
+                <polyline points="3 21 3 16 8 16" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <path d="M15.5 8.5a4.5 4.5 0 0 1 0 7" stroke="#ffd700"/>
+                <path d="M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(212, 175, 55, 0.4)" stroke="#9a7d0a"/>
+                <line x1="22" y1="2" x2="2" y2="22" stroke="#ee5253" stroke-width="2"/>
+            </symbol>
+
+            <symbol id="icon-lantern" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18h6M10 21h4" stroke="#ffd700"/>
+                <path d="M8 8a4.5 4.5 0 0 1 8 0c0 2-1.5 3.5-2 4.5h-4C9.5 11.5 8 10 8 8z" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <line x1="12" y1="2" x2="12" y2="4" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 14 4 9 9 4" stroke="#ffd700"/>
+                <path d="M20 20v-7a4 4 0 0 0-4-4H4" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="2" width="8" height="4" rx="1" fill="#d4af37" stroke="#ffd700"/>
+                <rect x="10" y="6" width="4" height="15" fill="url(#silverGrad)" stroke="#c0c0c0"/>
+                <line x1="10" y1="9" x2="14" y2="8" stroke="#4a5568"/>
+                <line x1="10" y1="12" x2="14" y2="11" stroke="#4a5568"/>
+                <line x1="10" y1="15" x2="14" y2="14" stroke="#4a5568"/>
+                <line x1="10" y1="18" x2="14" y2="17" stroke="#4a5568"/>
+                <circle cx="18" cy="18" r="4.5" fill="#10ac84" stroke="#ffd700"/>
+                <path d="M18 16v4M16 18h4" stroke="#fff" stroke-width="1.5"/>
+            </symbol>
+
+            <symbol id="icon-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="url(#goldGrad)" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9" stroke="#ffd700"/>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" fill="url(#goldGrad)" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <circle cx="8.5" cy="8.5" r="1.5" fill="#0b1a30"/>
+                <circle cx="15.5" cy="8.5" r="1.5" fill="#0b1a30"/>
+                <circle cx="12" cy="12" r="1.5" fill="#ee5253"/>
+                <circle cx="8.5" cy="15.5" r="1.5" fill="#0b1a30"/>
+                <circle cx="15.5" cy="15.5" r="1.5" fill="#0b1a30"/>
+            </symbol>
+
+            <symbol id="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" stroke="#ffd700"/>
+                <line x1="6" y1="6" x2="18" y2="18" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="rgba(238, 82, 83, 0.25)" stroke="#ee5253"/>
+                <line x1="12" y1="9" x2="12" y2="13" stroke="#ffd700" stroke-width="2"/>
+                <circle cx="12" cy="17" r="1" fill="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2" fill="rgba(100, 116, 139, 0.35)" stroke="#ffd700"/>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="#ffd700"/>
+                <circle cx="12" cy="16" r="1.5" fill="#ffd700"/>
+            </symbol>
+        </defs>
+    </svg>
+
     <!-- Royal Persian Splash & Intro Loading Screen -->
     <div id="royal-splash" class="royal-splash-screen">
         <div class="splash-content">
             <div class="splash-emblem">
                 <div class="splash-gem-glow"></div>
-                <div class="splash-crown">👑</div>
+                <div class="splash-crown">
+                    <svg class="royal-icon"><use href="#icon-crown"/></svg>
+                </div>
             </div>
             <h1 class="splash-title">مهره‌چین سلطنتی پارسی</h1>
             <p class="splash-subtitle">پازل سه‌بعدی و چالش هوشمند چینش جواهرات شاهی</p>
@@ -28,7 +162,7 @@
             <div id="splash-status-text" class="splash-status-text">در حال آماده‌سازی تالار شاهی...</div>
 
             <div class="splash-footer">
-                <span>نگارش سلطنتی ۲.۱</span>
+                <span>نگارش سلطنتی ۲.۲</span>
                 <span class="dot">•</span>
                 <span>پردازش لبه آروان‌کلاد</span>
             </div>
@@ -41,48 +175,75 @@
     <!-- Royal Persian Notification Toast -->
     <div id="royal-toast" class="royal-toast hidden">
         <div class="toast-content">
-            <span class="toast-icon">👑</span>
+            <span class="toast-icon">
+                <svg class="royal-icon"><use href="#icon-crown"/></svg>
+            </span>
             <span id="toast-message" class="toast-message">خوش برگشتید، استاد پارسی!</span>
         </div>
     </div>
 
     <!-- Floating Deadlock / No Moves Warning Banner -->
     <div id="deadlock-banner" class="hidden">
-        <span class="deadlock-text">⚠️ بن‌بست! هیچ حرکت مجازی باقی نمانده است.</span>
+        <span class="deadlock-text">
+            <svg class="royal-icon" style="margin-left: 6px;"><use href="#icon-warning"/></svg>
+            بن‌بست! هیچ حرکت مجازی باقی نمانده است.
+        </span>
         <div class="deadlock-btns">
-            <button id="deadlock-undo" class="deadlock-btn">↩ بازگشت</button>
-            <button id="deadlock-bolt" class="deadlock-btn">🔩+ پیچ کمکی</button>
+            <button id="deadlock-undo" class="deadlock-btn">
+                <svg class="royal-icon" style="width:16px;height:16px;margin-left:4px;"><use href="#icon-undo"/></svg>
+                بازگشت
+            </button>
+            <button id="deadlock-bolt" class="deadlock-btn">
+                <svg class="royal-icon" style="width:16px;height:16px;margin-left:4px;"><use href="#icon-bolt"/></svg>
+                پیچ کمکی
+            </button>
         </div>
     </div>
 
     <!-- Floating Hint Indicator -->
-    <div id="hint-tooltip" class="hidden">💡 راهنما فعال شد</div>
+    <div id="hint-tooltip" class="hidden">
+        <svg class="royal-icon" style="width:16px;height:16px;margin-left:4px;"><use href="#icon-lantern"/></svg>
+        راهنما فعال شد
+    </div>
 
     <!-- Heads-Up Display (HUD) -->
     <div id="hud-overlay">
         <!-- Top Bar -->
         <header class="top-bar">
-            <!-- Left Actions: Player Profile, Treasury, Atelier & Daily Challenge -->
+            <!-- Left Actions: Player Profile, Treasury, Atelier, Daily Challenge & Trophies -->
             <div class="top-actions-left">
                 <!-- Player Name & Profile Badge -->
                 <div id="player-profile-pill" class="player-profile-pill"
                     title="شناسنامه و نام استاد شاهی (کلیک برای ویرایش)">
-                    <span class="player-avatar">👑</span>
+                    <span class="player-avatar">
+                        <svg class="royal-icon"><use href="#icon-crown"/></svg>
+                    </span>
                     <span id="player-display-name" class="player-display-name">استاد پارسی</span>
-                    <span class="edit-badge">✏️</span>
+                    <span class="edit-badge">
+                        <svg class="royal-icon" style="width:12px;height:12px;"><use href="#icon-quill"/></svg>
+                    </span>
                 </div>
 
                 <div id="treasury-btn" class="treasury-pill" title="خزانه سکه‌های شاهی"
                     onclick="window.gameController.openShop()">
-                    <span class="coin-icon">🪙</span>
+                    <span class="coin-icon">
+                        <svg class="royal-icon"><use href="#icon-coin"/></svg>
+                    </span>
                     <span class="player-coins">۵۰۰</span>
                 </div>
+
+                <!-- Royal Trophies & Achievements Button -->
+                <button id="btn-trophies" class="icon-btn" title="تالار افتخارات و نشان‌های شاهی">
+                    <svg class="royal-icon"><use href="#icon-trophy"/></svg>
+                    <span class="btn-label">نشان‌ها</span>
+                </button>
+
                 <button id="btn-shop" class="icon-btn" title="کارگاه سفارشی‌سازی شاهی">
-                    <span>🏛️</span>
+                    <svg class="royal-icon"><use href="#icon-palace"/></svg>
                     <span class="btn-label">کارگاه</span>
                 </button>
                 <button id="btn-daily" class="icon-btn" title="چالش روزانه سلطنتی">
-                    <span>📅</span>
+                    <svg class="royal-icon"><use href="#icon-calendar"/></svg>
                     <span class="btn-label">روزانه</span>
                 </button>
             </div>
@@ -96,9 +257,11 @@
 
             <!-- Right Actions: Audio & Restart -->
             <div class="top-actions-right">
-                <button id="btn-sound" class="icon-btn" title="صدا">🔊</button>
+                <button id="btn-sound" class="icon-btn" title="صدا">
+                    <svg class="royal-icon" id="sound-svg"><use href="#icon-sound"/></svg>
+                </button>
                 <button id="btn-restart" class="icon-btn restart-btn" title="شروع مجدد مرحله">
-                    <span>🔄</span>
+                    <svg class="royal-icon"><use href="#icon-restart"/></svg>
                     <span class="btn-label">شروع مجدد</span>
                 </button>
             </div>
@@ -108,19 +271,25 @@
         <footer class="bottom-bar">
             <!-- Hint Button (Powered by A* Solver Backend) -->
             <button id="btn-hint" class="action-btn hint-btn" title="راهنمای هوشمند بهترین حرکت بعدی">
-                <span class="btn-icon">💡</span>
+                <span class="btn-icon">
+                    <svg class="royal-icon"><use href="#icon-lantern"/></svg>
+                </span>
                 <span class="btn-label">راهنما</span>
             </button>
 
             <!-- Undo Button -->
             <button id="btn-undo" class="action-btn undo-btn" title="بازگشت حرکت آخر">
-                <span class="btn-icon">↩</span>
+                <span class="btn-icon">
+                    <svg class="royal-icon"><use href="#icon-undo"/></svg>
+                </span>
                 <span class="btn-label">برگشت</span>
             </button>
 
             <!-- Booster: Add Extra Bolt -->
             <button id="btn-add-bolt" class="action-btn booster-btn" title="اضافه کردن یک پیچ کمکی جدید">
-                <span class="btn-icon">🔩+</span>
+                <span class="btn-icon">
+                    <svg class="royal-icon"><use href="#icon-bolt"/></svg>
+                </span>
                 <span class="btn-label">پیچ کمکی</span>
             </button>
         </footer>
@@ -153,7 +322,8 @@
             <h2>کارگاه و خزانه سفارشی‌سازی شاهی</h2>
             <p>
                 عنوان فعلی شما: <strong class="player-title" style="color:#ffd700;">شاگرد زرگر</strong> |
-                موجودی خزانه: <strong class="player-coins" style="color:#ffd700;">۵۰۰</strong> 🪙
+                موجودی خزانه: <strong class="player-coins" style="color:#ffd700;">۵۰۰</strong>
+                <svg class="royal-icon" style="width:16px;height:16px;vertical-align:-2px;"><use href="#icon-coin"/></svg>
             </p>
 
             <div id="shop-items-list" class="shop-grid">
@@ -203,7 +373,9 @@
         <div class="modal-card royal-welcome-card">
             <button id="welcome-close" class="close-btn hidden" title="بستن پنجره">&times;</button>
             <div class="ruby-gem"></div>
-            <div class="welcome-crown">👑</div>
+            <div class="welcome-crown">
+                <svg class="royal-icon"><use href="#icon-crown"/></svg>
+            </div>
             <h2 id="welcome-modal-title">به بازی مهره‌چین سلطنتی پارسی خوش آمدید</h2>
             <p id="welcome-modal-desc">
                 لطفاً نام یا لقب شاهی خود را وارد نمایید تا تمام دستاوردها، سکه‌ها و پیشرفت مراحل شما در این مرورگر
@@ -215,18 +387,57 @@
                     placeholder="نام خود را بنویسید (مثلاً: کوروش، نگین، سهراب)..." autocomplete="off" />
                 <button id="btn-suggest-name" class="secondary-btn suggest-btn" type="button"
                     title="پیشنهاد نام اصیل شاهی">
-                    <span>🎲 پیشنهاد نام</span>
+                    <span>
+                        <svg class="royal-icon" style="width:16px;height:16px;margin-left:4px;"><use href="#icon-dice"/></svg>
+                        پیشنهاد نام
+                    </span>
                 </button>
             </div>
 
             <div id="welcome-resume-box" class="welcome-resume-box hidden">
-                <span class="resume-icon">📌</span>
+                <span class="resume-icon">
+                    <svg class="royal-icon" style="width:14px;height:14px;"><use href="#icon-quill"/></svg>
+                </span>
                 <span id="welcome-resume-text"></span>
             </div>
 
             <div class="modal-actions" style="margin-top: 22px;">
                 <button id="btn-save-name" class="primary-btn pulse-glow">
-                    <span id="btn-save-name-label">👑 ورود به تالار شاهی و ثبت نام</span>
+                    <span id="btn-save-name-label">
+                        <svg class="royal-icon" style="width:18px;height:18px;margin-left:6px;"><use href="#icon-crown"/></svg>
+                        ورود به تالار شاهی و ثبت نام
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Royal Persian Trophy Room Modal -->
+    <div id="trophy-room-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <button id="trophy-close" class="close-btn">&times;</button>
+            <div class="ruby-gem"></div>
+            <h2>تالار افتخارات و نشان‌های شاهی</h2>
+            <p>مجموعه نشان‌های کسب‌شده و دستاوردهای جاودانه دربار پارس:</p>
+            <div id="trophy-grid-list" class="trophy-grid">
+                <!-- Populated dynamically via GameConfig.TROPHIES -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Royal Persian Trophy Celebration Modal -->
+    <div id="trophy-celebration-modal" class="modal-backdrop hidden">
+        <div class="modal-card celebration-modal-card">
+            <div class="celebration-trophy">
+                <svg class="royal-icon"><use href="#icon-trophy"/></svg>
+            </div>
+            <h2 id="celebration-header">تبریک شاهی! نشان جدید دریافت شد!</h2>
+            <h3 id="celebration-title" style="color: var(--gold-light); font-family: var(--font-game); font-size: 1.3rem; margin: 10px 0;">نخستین گام شاهی</h3>
+            <p id="celebration-desc" style="color: #cfd8dc; font-size: 0.95rem; margin-bottom: 16px;">حل موفقیت‌آمیز اولین مرحله از مهره‌چین سلطنتی</p>
+            <div id="celebration-reward" class="reward-badge">+۵۰ سکه شاهی پاداش افتخار</div>
+            <div class="modal-actions" style="margin-top: 20px;">
+                <button id="btn-claim-trophy" class="primary-btn pulse-glow">
+                    <span>دریافت پاداش و ادامه ❯</span>
                 </button>
             </div>
         </div>

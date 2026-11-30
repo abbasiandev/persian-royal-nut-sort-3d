@@ -156,6 +156,18 @@ class GameController {
         document.getElementById('btn-sound')?.addEventListener('click', () => this.toggleSound());
         document.getElementById('btn-shop')?.addEventListener('click', () => this.openShop());
         document.getElementById('shop-close')?.addEventListener('click', () => this.hud.toggleModal('shop-modal', false));
+        document.getElementById('btn-trophies')?.addEventListener('click', () => {
+            let unlockedIds = [];
+            try {
+                const stored = localStorage.getItem(this.config.STORAGE_KEYS.UNLOCKED_TROPHIES);
+                if (stored) unlockedIds = JSON.parse(stored);
+            } catch (e) { }
+            this.hud.renderTrophyRoom(this.config.TROPHIES, unlockedIds);
+            this.hud.toggleModal('trophy-room-modal', true);
+        });
+        document.getElementById('trophy-close')?.addEventListener('click', () => {
+            this.hud.toggleModal('trophy-room-modal', false);
+        });
         document.getElementById('btn-daily')?.addEventListener('click', () => this.loadDailyChallenge());
         document.getElementById('btn-win-restart')?.addEventListener('click', () => this.useCases.restartLevel());
         document.getElementById('btn-win-next')?.addEventListener('click', () => this.useCases.nextLevel());
@@ -242,8 +254,10 @@ class GameController {
 
     toggleSound() {
         const muted = this.audio.toggleMute();
-        const btn = document.getElementById('btn-sound');
-        if (btn) btn.textContent = muted ? '🔇' : '🔊';
+        const soundSvg = document.getElementById('sound-svg');
+        if (soundSvg) {
+            soundSvg.innerHTML = `<use href="#${muted ? 'icon-mute' : 'icon-sound'}"/>`;
+        }
     }
 
     async openShop() {

@@ -135,23 +135,74 @@
             LEVEL_PREFIX: 'مرحله',
             MOVES_PREFIX: 'حرکت:',
             TARGET_PREFIX: 'هدف:',
-            DEADLOCK_BANNER: '⚠️ بن‌بست! هیچ حرکت مجازی باقی نمانده است.',
-            HINT_BANNER_ACTIVE: '💡 راهنما فعال شد',
-            HINT_MOVE_TEMPLATE: (from, to) => `💡 انتقال از پیچ ${from} به پیچ ${to}`,
+            DEADLOCK_BANNER: 'بن‌بست! هیچ حرکت مجازی باقی نمانده است.',
+            HINT_BANNER_ACTIVE: 'راهنما فعال شد',
+            HINT_MOVE_TEMPLATE: (from, to) => `انتقال از پیچ ${from} به پیچ ${to}`,
             WIN_TITLE: 'شاهکار! مرحله با موفقیت حل شد',
             WIN_DESC: 'تمام مهره‌های نفیس پارسی در جایگاه شاهی خود مرتب شدند.',
             COINS_EARNED_PREFIX: '+',
             COINS_EARNED_SUFFIX: 'سکه شاهی',
-            WELCOME_BACK_TOAST: (name, lvl) => `👑 خوش برگشتید، ${name}! پیشرفت شما از مرحله ${lvl} بارگذاری شد.`,
-            NAME_SAVED_TOAST: (name) => `👑 نام شاهی «${name}» ثبت شد. پیروز باشید!`
+            WELCOME_BACK_TOAST: (name, lvl) => `خوش برگشتید، ${name}! پیشرفت شما از مرحله ${lvl} بارگذاری شد.`,
+            NAME_SAVED_TOAST: (name) => `نام شاهی «${name}» ثبت شد. پیروز باشید!`
         }),
 
         // 10. LocalStorage Keys (SSOT persistence)
         STORAGE_KEYS: Object.freeze({
             PLAYER_NAME: 'persian_royal_player_name',
             LAST_LEVEL: 'persian_nut_last_level',
-            PROFILE_DATA: 'royal_nut_profile'
-        })
+            PROFILE_DATA: 'royal_nut_profile',
+            UNLOCKED_TROPHIES: 'persian_royal_trophies'
+        }),
+
+        // 11. Royal Trophies & Achievements Roster
+        TROPHIES: Object.freeze([
+            Object.freeze({
+                id: 'FIRST_STEP',
+                titleFa: 'نخستین گام شاهی',
+                descFa: 'حل موفقیت‌آمیز اولین مرحله از مهره‌چین سلطنتی',
+                rewardCoins: 50,
+                icon: 'icon-trophy',
+                targetLevel: 1
+            }),
+            Object.freeze({
+                id: 'PERFECT_TRIUMPH',
+                titleFa: 'پیروزی زرین (۳ ستاره)',
+                descFa: 'کسب امتیاز کامل و ۳ ستاره طلایی در هر یک از مراحل',
+                rewardCoins: 75,
+                icon: 'icon-star'
+            }),
+            Object.freeze({
+                id: 'TURQUOISE_MASTER',
+                titleFa: 'استاد فیروزه‌تراش',
+                descFa: 'پایان موفقیت‌آمیز تالار فیروزه و عبور از مرحله ۳',
+                rewardCoins: 100,
+                icon: 'icon-crown',
+                targetLevel: 3
+            }),
+            Object.freeze({
+                id: 'STRATEGIC_GENIUS',
+                titleFa: 'تدبیر شاهنشاهی',
+                descFa: 'اتمام یک مرحله بدون استفاده از دکمه بازگشت (Undo)',
+                rewardCoins: 120,
+                icon: 'icon-lantern'
+            }),
+            Object.freeze({
+                id: 'MINAKARI_CHAMPION',
+                titleFa: 'قهرمان میناکاری',
+                descFa: 'فتح کامل سرسرای لاجورد و یاقوت و عبور از مرحله ۶',
+                rewardCoins: 150,
+                icon: 'icon-trophy',
+                targetLevel: 6
+            }),
+            Object.freeze({
+                id: 'ROYAL_ARCHITECT',
+                titleFa: 'معمار اعظم دربار',
+                descFa: 'گذر از ایوان زمرد و رسیدن به مرحله ۱۰ سلطنتی',
+                rewardCoins: 250,
+                icon: 'icon-palace',
+                targetLevel: 10
+            })
+        ])
     });
 
     // Universal Persian Digits Formatter

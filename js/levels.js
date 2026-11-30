@@ -79,81 +79,128 @@ const STACK_MAX = 4;
 const PRESET_LEVELS = [
     {
         id: 1,
-        titleFa: 'مرحله ۱: باغ فیروزه',
-        titleEn: 'Level 1: Turquoise Garden',
+        titleFa: 'مرحله ۱: شکوه فیروزه (آغاز سفر)',
+        titleEn: 'Level 1: Glory of Turquoise',
+        minMoves: 3,
         bolts: [
-            ['TURQUOISE', 'SAFFRON', 'TURQUOISE', 'SAFFRON'],
-            ['SAFFRON', 'TURQUOISE', 'SAFFRON', 'TURQUOISE'],
-            [] // empty bolt
+            ['TURQUOISE', 'TURQUOISE', 'TURQUOISE', 'SAFFRON'],
+            ['SAFFRON', 'SAFFRON', 'SAFFRON', 'TURQUOISE'],
+            [] // buffer empty bolt
         ]
     },
     {
         id: 2,
-        titleFa: 'مرحله ۲: قصر لاجورد',
-        titleEn: 'Level 2: Palace of Lapis',
+        titleFa: 'مرحله ۲: باغ زرین زعفران',
+        titleEn: 'Level 2: Saffron Garden',
+        minMoves: 7,
         bolts: [
-            ['TURQUOISE', 'POMEGRANATE', 'TURQUOISE', 'POMEGRANATE'],
-            ['SAFFRON', 'TURQUOISE', 'SAFFRON', 'POMEGRANATE'],
+            ['TURQUOISE', 'TURQUOISE', 'SAFFRON', 'POMEGRANATE'],
+            ['SAFFRON', 'POMEGRANATE', 'POMEGRANATE', 'TURQUOISE'],
             ['POMEGRANATE', 'SAFFRON', 'SAFFRON', 'TURQUOISE'],
             []
         ]
     },
     {
         id: 3,
-        titleFa: 'مرحله ۳: یاقوت و زمرد',
-        titleEn: 'Level 3: Ruby & Emerald',
+        titleFa: 'مرحله ۳: ایوان لاجورد نیشابور',
+        titleEn: 'Level 3: Lapis Pavilion',
+        minMoves: 10,
         bolts: [
-            ['EMERALD', 'POMEGRANATE', 'TURQUOISE', 'SAFFRON'],
-            ['SAFFRON', 'EMERALD', 'POMEGRANATE', 'TURQUOISE'],
-            ['TURQUOISE', 'SAFFRON', 'EMERALD', 'POMEGRANATE'],
-            ['POMEGRANATE', 'TURQUOISE', 'SAFFRON', 'EMERALD'],
+            ['TURQUOISE', 'SAFFRON', 'POMEGRANATE', 'TURQUOISE'],
+            ['SAFFRON', 'TURQUOISE', 'SAFFRON', 'POMEGRANATE'],
+            ['POMEGRANATE', 'POMEGRANATE', 'TURQUOISE', 'SAFFRON'],
+            [],
             []
         ]
     },
     {
         id: 4,
-        // Exactly matches the visual aesthetic and 6-bolt row of shot_01.webp, mathematically verified solvable!
-        titleFa: 'مرحله ۴: تالار شاهی (مشابه تصویر)',
-        titleEn: 'Level 4: Royal Court (Sample Layout)',
+        titleFa: 'مرحله ۴: سرسرای یاقوت و لاجورد',
+        titleEn: 'Level 4: Royal Court of Rubies',
         minMoves: 8,
         bolts: [
             ['EMERALD', 'POMEGRANATE', 'POMEGRANATE', 'LAPIS'],
-            ['SAFFRON', 'SAFFRON', 'SAFFRON', 'SAFFRON'], // complete saffron bolt with glowing spiral ribbon!
+            ['SAFFRON', 'SAFFRON', 'SAFFRON', 'SAFFRON'],
             ['EMERALD', 'POMEGRANATE', 'LAPIS', 'LAPIS'],
             ['EMERALD', 'EMERALD', 'POMEGRANATE', 'LAPIS'],
-            [], // buffer empty bolt
-            []  // buffer empty bolt
+            [],
+            []
         ]
     },
     {
         id: 5,
-        titleFa: 'مرحله ۵: بازار اصفهان',
-        titleEn: 'Level 5: Isfahan Bazaar',
+        titleFa: 'مرحله ۵: عمارت انار و مرمر',
+        titleEn: 'Level 5: Pomegranate Manor',
         minMoves: 14,
         bolts: [
             ["EMERALD", "TURQUOISE", "POMEGRANATE", "SAFFRON"],
-            ["EMERALD", "TURQUOISE"],
-            ["POMEGRANATE"],
-            ["LAPIS", "LAPIS"],
-            ["EMERALD", "LAPIS", "LAPIS", "TURQUOISE"],
+            ["EMERALD", "TURQUOISE", "LAPIS", "LAPIS"],
+            ["POMEGRANATE", "POMEGRANATE", "EMERALD", "TURQUOISE"],
             ["SAFFRON", "SAFFRON", "TURQUOISE", "SAFFRON"],
-            ["POMEGRANATE", "EMERALD", "POMEGRANATE"]
+            ["POMEGRANATE", "EMERALD", "POMEGRANATE", "LAPIS"],
+            []
         ]
     },
     {
         id: 6,
-        titleFa: 'مرحله ۶: نگین‌های پارس',
-        titleEn: 'Level 6: Gems of Persia',
-        minMoves: 19,
+        titleFa: 'مرحله ۶: گنجینه میناکاری',
+        titleEn: 'Level 6: Minakari Treasury',
+        minMoves: 16,
         bolts: [
             ["TURQUOISE", "POMEGRANATE", "EMERALD", "LAPIS"],
-            ["SAFFRON", "AMETHYST"],
-            ["AMETHYST"],
-            ["LAPIS", "SAFFRON", "AMETHYST"],
+            ["SAFFRON", "AMETHYST", "AMETHYST", "LAPIS"],
+            ["LAPIS", "SAFFRON", "AMETHYST", "TURQUOISE"],
             ["EMERALD", "LAPIS", "POMEGRANATE", "TURQUOISE"],
-            ["SAFFRON", "LAPIS", "EMERALD", "POMEGRANATE"],
-            ["EMERALD", "TURQUOISE", "TURQUOISE", "POMEGRANATE"],
-            ["SAFFRON", "AMETHYST"]
+            ["SAFFRON", "EMERALD", "EMERALD", "POMEGRANATE"],
+            [],
+            []
+        ]
+    },
+    {
+        id: 7,
+        titleFa: 'مرحله ۷: ایوان زمرد و کهربا',
+        titleEn: 'Level 7: Emerald & Amber Portico',
+        minMoves: 18,
+        bolts: [
+            ["EMERALD", "AMBER", "AMETHYST", "LAPIS"],
+            ["AMBER", "EMERALD", "SAFFRON", "AMETHYST"],
+            ["LAPIS", "SAFFRON", "AMBER", "EMERALD"],
+            ["SAFFRON", "LAPIS", "AMETHYST", "AMBER"],
+            ["AMETHYST", "SAFFRON", "EMERALD", "LAPIS"],
+            ["AMBER", "LAPIS", "SAFFRON", "EMERALD"],
+            []
+        ]
+    },
+    {
+        id: 8,
+        titleFa: 'مرحله ۸: شبستان کهربای کهن',
+        titleEn: 'Level 8: Ancient Amber Chamber',
+        minMoves: 21,
+        bolts: [
+            ["TURQUOISE", "POMEGRANATE", "EMERALD", "LAPIS"],
+            ["SAFFRON", "AMETHYST", "AMBER", "LAPIS"],
+            ["LAPIS", "SAFFRON", "AMETHYST", "TURQUOISE"],
+            ["EMERALD", "AMBER", "POMEGRANATE", "TURQUOISE"],
+            ["SAFFRON", "EMERALD", "AMETHYST", "POMEGRANATE"],
+            ["POMEGRANATE", "AMBER", "TURQUOISE", "AMETHYST"],
+            [],
+            []
+        ]
+    },
+    {
+        id: 9,
+        titleFa: 'مرحله ۹: تالار الماس و تخت طاووس',
+        titleEn: 'Level 9: Imperial Peacock Throne',
+        minMoves: 24,
+        bolts: [
+            ["TURQUOISE", "LAPIS", "AMETHYST", "EMERALD"],
+            ["SAFFRON", "POMEGRANATE", "AMBER", "TURQUOISE"],
+            ["AMETHYST", "EMERALD", "SAFFRON", "LAPIS"],
+            ["POMEGRANATE", "AMBER", "TURQUOISE", "AMETHYST"],
+            ["LAPIS", "SAFFRON", "EMERALD", "POMEGRANATE"],
+            ["AMBER", "TURQUOISE", "POMEGRANATE", "SAFFRON"],
+            ["EMERALD", "AMETHYST", "LAPIS", "AMBER"],
+            []
         ]
     }
 ];

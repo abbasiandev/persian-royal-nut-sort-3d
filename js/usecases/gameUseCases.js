@@ -378,8 +378,8 @@
 
             this.storage.saveLastLevelPlayed(levelIndex);
 
-            const dominantColor = this.getDominantPaletteColor(levelData.bolts);
-            this.view3d.updateAtmosphereTheme(dominantColor, levelIndex);
+            const palaceTheme = this.getPalaceThemeForLevel(levelIndex, levelData.bolts);
+            this.view3d.updateAtmosphereTheme(palaceTheme, levelIndex);
             this.view3d.rebuildBoard(this.store.getSnapshot());
 
             const snapshot = this.store.getSnapshot();
@@ -419,6 +419,8 @@
             const nextLevel = snapshot.levelId + 1;
             this.storage.saveLastLevelPlayed(nextLevel);
 
+            this.evaluateAndAwardTrophies(snapshot.levelId, stars, snapshot.undoStack.length === 0);
+
             this.viewHUD.showVictoryModal(stars, coinsEarned, () => {
                 this.storage.claimWinReward(stars).then(reward => {
                     this.storage.getProfile().then(updatedProfile => {
@@ -426,6 +428,57 @@
                     });
                 });
             });
+        }
+
+        evaluateAndAwardTrophies(levelId, stars, noUndoUsed) {
+            const trophies = this.config.TROPHIES;
+            if (!Array.isArray(trophies)) return;
+
+            let unlockedIds = [];
+            try {
+                const stored = localStorage.getItem(this.config.STORAGE_KEYS.UNLOCKED_TROPHIES);
+                if (stored) unlockedIds = JSON.parse(stored);
+            } catch (e) { }
+
+            const newlyUnlocked = [];
+
+            trophies.forEach(trophy => {
+                if (unlockedIds.includes(trophy.id)) return;
+
+                let qualifies = false;
+                if (trophy.id === 'FIRST_STEP' && levelId >= 1) qualifies = true;
+                if (trophy.id === 'PERFECT_TRIUMPH' && stars === 3) qualifies = true;
+                if (trophy.id === 'TURQUOISE_MASTER' && levelId >= 3) qualifies = true;
+                if (trophy.id === 'STRATEGIC_GENIUS' && noUndoUsed) qualifies = true;
+                if (trophy.id === 'MINAKARI_CHAMPION' && levelId >= 6) qualifies = true;
+                if (trophy.id === 'ROYAL_ARCHITECT' && levelId >= 10) qualifies = true;
+
+                if (qualifies) {
+                    unlockedIds.push(trophy.id);
+                    newlyUnlocked.push(trophy);
+                }
+            });
+
+            if (newlyUnlocked.length > 0) {
+                try {
+                    localStorage.setItem(this.config.STORAGE_KEYS.UNLOCKED_TROPHIES, JSON.stringify(unlockedIds));
+                } catch (e) { }
+
+                let totalBonusCoins = 0;
+                newlyUnlocked.forEach(t => totalBonusCoins += (t.rewardCoins || 50));
+
+                const currentProfile = this.store.getSnapshot().profile;
+                const newCoins = (currentProfile.coins || 0) + totalBonusCoins;
+                this.store.updateProfile({ coins: newCoins, unlockedTrophies: unlockedIds });
+                this.storage.saveProfile({ coins: newCoins, unlockedTrophies: unlockedIds });
+                this.viewHUD.updateProfileDisplay(this.store.getSnapshot().profile);
+
+                this.viewHUD.safeTimeout(() => {
+                    this.viewHUD.showTrophyCelebrationModal(newlyUnlocked[0], () => {
+                        this.audio.playBoltComplete();
+                    });
+                }, 750);
+            }
         }
 
         // ====================================================================
@@ -470,6 +523,18 @@
             this.feedback.triggerError();
             this.view3d.flashBoltBaseRingRed(targetBoltIndex);
             this.view3d.shakeHoveredNuts();
+        }
+
+        getPalaceThemeForLevel(levelIndex, bolts) {
+            if (levelIndex <= 3) {
+                return 'TURQUOISE'; // تالار فیروزه شاهی
+            } else if (levelIndex <= 6) {
+                return 'POMEGRANATE'; // سرسرای لاجورد و یاقوت
+            } else if (levelIndex <= 9) {
+                return 'EMERALD'; // ایوان زمرد و کهربا
+            } else {
+                return 'AMETHYST'; // تالار الماس و تخت طاووس
+            }
         }
 
         getDominantPaletteColor(bolts) {

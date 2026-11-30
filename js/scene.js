@@ -104,6 +104,7 @@ class GameScene {
                 bokehColors: ['rgba(0, 210, 211, 0.28)', 'rgba(72, 219, 251, 0.20)', 'rgba(255, 215, 0, 0.28)'],
                 rimLight: 0x00d2d3,
                 accentLight: 0xf1c40f,
+                fogColor: 0x011721,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #084c61 0%, #032433 50%, #010d14 100%)'
             },
             POMEGRANATE: {
@@ -117,6 +118,7 @@ class GameScene {
                 bokehColors: ['rgba(238, 82, 83, 0.28)', 'rgba(255, 107, 129, 0.20)', 'rgba(255, 215, 0, 0.30)'],
                 rimLight: 0xee5253,
                 accentLight: 0xffd700,
+                fogColor: 0x21020a,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #4d0a1c 0%, #29040e 50%, #0e0105 100%)'
             },
             SAFFRON: {
@@ -130,6 +132,7 @@ class GameScene {
                 bokehColors: ['rgba(255, 211, 42, 0.28)', 'rgba(241, 196, 15, 0.22)', 'rgba(255, 255, 255, 0.25)'],
                 rimLight: 0xf1c40f,
                 accentLight: 0xff9f43,
+                fogColor: 0x211600,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #523703 0%, #2b1c01 50%, #100a00 100%)'
             },
             LAPIS: {
@@ -143,6 +146,7 @@ class GameScene {
                 bokehColors: ['rgba(84, 160, 255, 0.28)', 'rgba(46, 134, 222, 0.22)', 'rgba(255, 215, 0, 0.25)'],
                 rimLight: 0x2e86de,
                 accentLight: 0x00d2d3,
+                fogColor: 0x040f21,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #0f3260 0%, #081a33 50%, #02070e 100%)'
             },
             EMERALD: {
@@ -156,6 +160,7 @@ class GameScene {
                 bokehColors: ['rgba(29, 209, 161, 0.28)', 'rgba(16, 172, 132, 0.20)', 'rgba(255, 215, 0, 0.28)'],
                 rimLight: 0x10ac84,
                 accentLight: 0xf1c40f,
+                fogColor: 0x011a13,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #084a37 0%, #03241b 50%, #010e0a 100%)'
             },
             AMETHYST: {
@@ -169,6 +174,7 @@ class GameScene {
                 bokehColors: ['rgba(165, 94, 234, 0.28)', 'rgba(136, 84, 208, 0.20)', 'rgba(255, 215, 0, 0.28)'],
                 rimLight: 0x8854d0,
                 accentLight: 0xff6b81,
+                fogColor: 0x180624,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #3c1357 0%, #1f082e 50%, #09010e 100%)'
             },
             AMBER: {
@@ -182,6 +188,7 @@ class GameScene {
                 bokehColors: ['rgba(255, 159, 67, 0.28)', 'rgba(230, 126, 34, 0.20)', 'rgba(255, 215, 0, 0.30)'],
                 rimLight: 0xe67e22,
                 accentLight: 0xf1c40f,
+                fogColor: 0x1f0c00,
                 cssBackground: 'radial-gradient(ellipse at 50% 35%, #4a2003 0%, #260f01 50%, #0d0400 100%)'
             }
         };
@@ -371,41 +378,13 @@ class GameScene {
         return texture;
     }
 
-    updateThemeBackground(dominantColorKey = 'TURQUOISE', levelIndex = 1) {
-        const theme = this.getPalaceTheme(dominantColorKey);
-
-        if (this.bgTexture) {
-            this.bgTexture.dispose();
-        }
-        this.bgTexture = this.generateLuxuryBackgroundTexture(dominantColorKey, levelIndex);
-        this.scene.background = this.bgTexture;
-
-        if (this.leftRimLight) {
-            this.leftRimLight.color.setHex(theme.rimLight);
-        }
-        if (this.rightRimLight) {
-            this.rightRimLight.color.setHex(theme.accentLight);
-        }
-
-        const container = document.getElementById('game-container');
-        if (container && theme.cssBackground) {
-            container.style.background = theme.cssBackground;
-        }
-    }
-
-    updateAtmosphereTheme(dominantColorKey, levelIndex) {
-        this.updateThemeBackground(dominantColorKey, levelIndex);
-    }
-
-    setupEnvironment() {
-        this.updateThemeBackground('AMETHYST', 1);
-
+    generateTableTexture(themeKey = 'TURQUOISE') {
         const tableCanvas = document.createElement('canvas');
         tableCanvas.width = 1024;
         tableCanvas.height = 1024;
         const ctx = tableCanvas.getContext('2d');
 
-        // 1. Rich dark antique walnut wood base (Deep, warm luxury wood tones)
+        // 1. Rich dark antique walnut wood base
         const woodGrad = ctx.createRadialGradient(512, 512, 80, 512, 512, 650);
         woodGrad.addColorStop(0, '#1c100a');
         woodGrad.addColorStop(0.5, '#120904');
@@ -424,13 +403,24 @@ class GameScene {
             ctx.stroke();
         }
 
-        // 2. Central Deep Royal Midnight Velvet Inlay with Khatam gold embroidery
+        // 2. Central Palace Velvet Runner tailored to Theme
+        const runnerPalette = {
+            TURQUOISE: ['#04202c', '#08384d', '#0c4d6a', '#08384d', '#04202c'],
+            POMEGRANATE: ['#28040d', '#420716', '#5c0b1f', '#420716', '#28040d'],
+            SAFFRON: ['#2e1f02', '#473003', '#664504', '#473003', '#2e1f02'],
+            LAPIS: ['#061329', '#0c234a', '#12336b', '#0c234a', '#061329'],
+            EMERALD: ['#032118', '#07382a', '#0b4d3a', '#07382a', '#032118'],
+            AMETHYST: ['#1c072b', '#2e0c47', '#421266', '#2e0c47', '#1c072b'],
+            AMBER: ['#2b1202', '#451d03', '#632904', '#451d03', '#2b1202']
+        };
+
+        const colors = runnerPalette[themeKey] || runnerPalette.TURQUOISE;
         const runnerGrad = ctx.createLinearGradient(0, 0, 0, 1024);
-        runnerGrad.addColorStop(0, '#0a101d');
-        runnerGrad.addColorStop(0.3, '#101c33');
-        runnerGrad.addColorStop(0.5, '#142340');
-        runnerGrad.addColorStop(0.7, '#101c33');
-        runnerGrad.addColorStop(1, '#0a101d');
+        runnerGrad.addColorStop(0, colors[0]);
+        runnerGrad.addColorStop(0.3, colors[1]);
+        runnerGrad.addColorStop(0.5, colors[2]);
+        runnerGrad.addColorStop(0.7, colors[3]);
+        runnerGrad.addColorStop(1, colors[4]);
         ctx.fillStyle = runnerGrad;
         ctx.fillRect(160, 0, 704, 1024);
 
@@ -452,23 +442,64 @@ class GameScene {
             ctx.fill();
         });
 
-        const tableTexture = new THREE.CanvasTexture(tableCanvas);
-        tableTexture.wrapS = THREE.RepeatWrapping;
-        tableTexture.wrapT = THREE.RepeatWrapping;
+        const texture = new THREE.CanvasTexture(tableCanvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        return texture;
+    }
 
+    updateThemeBackground(dominantColorKey = 'TURQUOISE', levelIndex = 1) {
+        const theme = this.getPalaceTheme(dominantColorKey);
+
+        if (this.bgTexture) {
+            this.bgTexture.dispose();
+        }
+        this.bgTexture = this.generateLuxuryBackgroundTexture(dominantColorKey, levelIndex);
+        this.scene.background = this.bgTexture;
+
+        if (this.leftRimLight) {
+            this.leftRimLight.color.setHex(theme.rimLight);
+        }
+        if (this.rightRimLight) {
+            this.rightRimLight.color.setHex(theme.accentLight);
+        }
+
+        if (this.tableMesh && this.tableMesh.material) {
+            if (this.tableMesh.material.map) this.tableMesh.material.map.dispose();
+            this.tableMesh.material.map = this.generateTableTexture(dominantColorKey);
+            this.tableMesh.material.needsUpdate = true;
+        }
+
+        if (this.scene.fog && theme.fogColor) {
+            this.scene.fog.color.setHex(theme.fogColor);
+        }
+
+        const container = document.getElementById('game-container');
+        if (container && theme.cssBackground) {
+            container.style.background = theme.cssBackground;
+        }
+    }
+
+    updateAtmosphereTheme(dominantColorKey, levelIndex) {
+        this.updateThemeBackground(dominantColorKey, levelIndex);
+    }
+
+    setupEnvironment() {
+        const tableTexture = this.generateTableTexture('TURQUOISE');
         const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, 64);
         const tableMat = new THREE.MeshStandardMaterial({
             map: tableTexture,
             roughness: 0.65, // Matte satin finish, eliminates glare washout!
             metalness: 0.08
         });
-        const table = new THREE.Mesh(tableGeom, tableMat);
-        table.position.set(0, -0.4, 0);
-        table.receiveShadow = true;
-        this.scene.add(table);
+        this.tableMesh = new THREE.Mesh(tableGeom, tableMat);
+        this.tableMesh.position.set(0, -0.4, 0);
+        this.tableMesh.receiveShadow = true;
+        this.scene.add(this.tableMesh);
 
         // Atmospheric Persian Palace Fog to blend distant horizons seamlessly
-        this.scene.fog = new THREE.FogExp2(0x10081a, 0.022);
+        this.scene.fog = new THREE.FogExp2(0x011721, 0.022);
+        this.updateThemeBackground('TURQUOISE', 1);
     }
 
     setupEventListeners() {
