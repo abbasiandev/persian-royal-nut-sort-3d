@@ -261,7 +261,8 @@
                 if (titleEl) titleEl.textContent = 'به بازی مهره‌چین سلطنتی پارسی خوش آمدید';
                 if (descEl) descEl.textContent = 'لطفاً نام یا لقب شاهی خود را وارد نمایید تا تمام دستاوردها، سکه‌ها و پیشرفت مراحل شما در این مرورگر جاودانه ثبت شود:';
                 if (inputEl) inputEl.value = '';
-                if (currentLevel && currentLevel > 1 && resumeBox && resumeText) {
+                const hasSavedProgress = currentLevel && currentLevel > 1 && localStorage.getItem('persian_nut_last_level');
+                if (hasSavedProgress && resumeBox && resumeText) {
                     resumeText.innerHTML = `ادامه از آخرین مرحله ذخیره‌شده: <strong>مرحله ${global.toPersianDigits(currentLevel)}</strong>`;
                     resumeBox.classList.remove('hidden');
                 } else if (resumeBox) {

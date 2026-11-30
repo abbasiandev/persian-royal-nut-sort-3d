@@ -107,26 +107,27 @@ class GameController {
         this.store.updateProfile(profile);
 
         const savedLevelStr = localStorage.getItem(this.config.STORAGE_KEYS.LAST_LEVEL);
+        const savedName = localStorage.getItem(this.config.STORAGE_KEYS.PLAYER_NAME);
+        const isReturningPlayer = Boolean(savedName && savedName.trim().length >= 2);
+
+        // A new browser or first-time player ALWAYS starts at Level 1!
         let targetLevel = 1;
         if (savedLevelStr) {
-            targetLevel = parseInt(savedLevelStr, 10);
-        } else if (profile.lastLevelPlayed || profile.highestLevel) {
+            const parsed = parseInt(savedLevelStr, 10);
+            if (!isNaN(parsed) && parsed >= 1) {
+                targetLevel = parsed;
+            }
+        } else if (isReturningPlayer && (profile.lastLevelPlayed || profile.highestLevel)) {
             targetLevel = profile.lastLevelPlayed || profile.highestLevel || 1;
-        }
-
-        if (!savedLevelStr && targetLevel === 1) {
-            targetLevel = 4;
         }
 
         this.hud.updateSplashProgress(60, 'چینش مهره‌های فیروزه و یاقوت...');
         this.useCases.loadLevel(targetLevel);
 
-        const savedName = localStorage.getItem(this.config.STORAGE_KEYS.PLAYER_NAME);
-
         this.hud.updateSplashProgress(90, 'آراستن تالار سلطنتی...');
         this.hud.safeTimeout(() => {
             this.hud.hideSplash(() => {
-                if (savedName && savedName.trim().length >= 2) {
+                if (isReturningPlayer) {
                     const trimmedName = savedName.trim();
                     this.store.updateProfile({ name: trimmedName });
                     this.hud.updateProfileDisplay(this.store.getSnapshot().profile);
