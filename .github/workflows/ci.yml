@@ -31,8 +31,8 @@ jobs:
 
       - name: Check JavaScript Syntax
         run: |
-          echo "Checking JavaScript syntax across js/ and backend/..."
-          node -c js/*.js backend/*.js
+          echo "Checking JavaScript syntax across js/, js/core/, js/adapters/, js/usecases/, backend/ and scripts/..."
+          node -c js/*.js js/core/*.js js/adapters/*.js js/usecases/*.js backend/*.js scripts/*.js
 
       - name: Check Python Scraper Syntax
         run: |
@@ -68,6 +68,11 @@ jobs:
           echo "Running 75-point automated verification suite..."
           node backend/test_suite.js
 
+      - name: Run Clean Architecture Test Suite (Adapters, Purity, Edge Bundle)
+        run: |
+          echo "Running 26-point clean architecture verification..."
+          node backend/test_clean_architecture.js
+
       - name: Verify Static File Health & HTML References
         run: |
           echo "Verifying local assets referenced in index.html..."
@@ -82,4 +87,5 @@ jobs:
           test -f js/fx.js
           test -f js/scene.js
           test -f js/game.js
+          test -f js/core/deviceProfile.js
           echo "All static assets verified successfully!"
