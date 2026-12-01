@@ -198,20 +198,20 @@
                     this.audio.playClink();
                 },
                 onComplete: () => {
-                    // Single haptic pulse per move batch (not per nut)
-                    this.feedback.triggerLand();
-
                     // Update Single Source of Truth
                     this.store.applyMove(sourceBoltIndex, targetBoltIndex, transferCount, isUndo);
 
-                    // Re-evaluate mystery nuts and bolt completion
-                    this.checkSourceMysteryReveal(sourceBoltIndex);
-                    this.checkBoltCompletionStatus(sourceBoltIndex);
-                    this.checkBoltCompletionStatus(targetBoltIndex);
-
-                    // Check Win Condition
+                    // Check win first so the winning transition can remain completely haptic-free.
                     const newSnapshot = this.store.getSnapshot();
                     const isWon = this.rules.isLevelComplete(newSnapshot.boltColors, maxStack);
+
+                    // Single haptic pulse per normal move batch (not per nut)
+                    if (!isWon) this.feedback.triggerLand();
+
+                    // Re-evaluate visuals and audio without stacking haptics on victory.
+                    this.checkSourceMysteryReveal(sourceBoltIndex, !isWon);
+                    this.checkBoltCompletionStatus(sourceBoltIndex, true, !isWon);
+                    this.checkBoltCompletionStatus(targetBoltIndex, true, !isWon);
 
                     if (isWon) {
                         this.handleVictory();
@@ -413,7 +413,7 @@
             const coinsEarned = stars * this.config.ECONOMY.COINS_PER_STAR;
 
             this.audio.playWin();
-            this.feedback.triggerVictory();
+            // Level completion is intentionally haptic-free on mobile web.
             this.view3d.spawnVictoryFX();
 
             this.store.setWon(stars, coinsEarned);
@@ -421,7 +421,7 @@
             const nextLevel = snapshot.levelId + 1;
             this.storage.saveLastLevelPlayed(nextLevel);
 
-            this.evaluateAndAwardTrophies(snapshot.levelId, stars, snapshot.undoStack.length === 0);
+            this.evaluateAndAwardTrophies(snapshot.levelId, stars, snapshot.undoCount === 0);
 
             this.viewHUD.showVictoryModal(stars, coinsEarned, () => {
                 this.storage.claimWinReward(stars).then(reward => {
@@ -487,7 +487,7 @@
         // Auxiliary Rules & Helpers
         // ====================================================================
 
-        checkSourceMysteryReveal(boltIndex) {
+        checkSourceMysteryReveal(boltIndex, playHaptics = true) {
             const snapshot = this.store.getSnapshot();
             const bolt = snapshot.bolts[boltIndex];
             if (!bolt || bolt.length === 0) return;
@@ -497,11 +497,11 @@
                 this.store.revealMysteryNut(boltIndex, bolt.length - 1);
                 this.view3d.revealMysteryNutMesh(boltIndex, bolt.length - 1);
                 this.audio.playMysteryReveal();
-                this.feedback.triggerMysteryReveal();
+                if (playHaptics) this.feedback.triggerMysteryReveal();
             }
         }
 
-        checkBoltCompletionStatus(boltIndex, playSound = true) {
+        checkBoltCompletionStatus(boltIndex, playSound = true, playHaptics = true) {
             const snapshot = this.store.getSnapshot();
             const boltColors = snapshot.boltColors[boltIndex];
             const maxStack = this.config.PHYSICS.STACK_MAX;
@@ -513,7 +513,7 @@
                 this.view3d.addCompletedSpiral(boltIndex, colorHex);
                 if (playSound) {
                     this.audio.playBoltComplete();
-                    this.feedback.triggerBoltComplete();
+                    if (playHaptics) this.feedback.triggerBoltComplete();
                 }
             } else {
                 this.view3d.removeCompletedSpiral(boltIndex);

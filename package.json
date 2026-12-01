@@ -5,7 +5,7 @@
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
-    "test": "node backend/test_suite.js && node backend/test_clean_architecture.js",
+    "test": "node backend/test_suite.js && node backend/test_mobile_regressions.js && node backend/test_clean_architecture.js",
     "check-syntax": "node -c js/*.js js/core/*.js js/adapters/*.js js/usecases/*.js backend/*.js scripts/*.js",
     "lint": "node -c js/*.js js/core/*.js js/adapters/*.js js/usecases/*.js backend/*.js scripts/*.js",
     "build:edge": "node scripts/build_arvan_edge.js"

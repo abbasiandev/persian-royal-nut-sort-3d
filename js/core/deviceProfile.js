@@ -56,7 +56,7 @@
 
         MID: Object.freeze({
             tier: 'MID',
-            antialias: false,
+            antialias: true,
             precision: 'highp',
             maxPixelRatio: 2,
             shadows: { enabled: true, mapSize: 1024, soft: false },
@@ -157,13 +157,12 @@
         const mobileUA = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '');
         const cores = navigator.hardwareConcurrency || 4;
         const mem = navigator.deviceMemory || 4; // GB (Chrome-only; Safari undefined → 4)
-        const dpr = window.devicePixelRatio || 1;
 
         // Desktop default
         if (!coarse && !mobileUA && cores >= 4) return 'HIGH';
 
-        // Weak phones: few cores, little RAM, or very dense retina panels
-        if ((coarse || mobileUA) && (cores <= 4 || mem <= 3 || dpr > 2.6)) return 'LOW';
+        // DPR describes display density, not GPU power. Do not demote Retina devices.
+        if ((coarse || mobileUA) && (cores <= 4 || mem <= 3)) return 'LOW';
 
         // Modern phones (coarse pointer, ≥6 cores, ≥4 GB)
         return 'MID';
