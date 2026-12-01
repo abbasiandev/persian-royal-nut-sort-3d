@@ -9,8 +9,9 @@
     'use strict';
 
     class DOMHUDView {
-        constructor(config) {
+        constructor(config, feedback) {
             this.config = config || global.GameConfig;
+            this.feedback = feedback || null;
             this.timerPool = new Set();
             this.activeToastTimer = null;
             this.coinRollInterval = null;
@@ -185,7 +186,7 @@
                     this.safeTimeout(() => {
                         item.classList.add('pop-active');
                         if (global.sounds?.playStarPop) global.sounds.playStarPop(idx);
-                        if (navigator.vibrate) navigator.vibrate(this.config.HAPTIC.STAR_POP);
+                        if (this.feedback) this.feedback.triggerStarPop();
                     }, idx * this.config.ANIMATION.STAR_POP_STAGGER_MS);
                 });
             }, this.config.ANIMATION.STAR_POP_INITIAL_DELAY_MS);

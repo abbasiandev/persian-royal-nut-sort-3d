@@ -20,10 +20,19 @@ class GameController {
         this.store = new window.GameStateStore();
 
         // 2. Interface Adapters (3D Scene, 2D HUD, Audio, Feedback, Storage, Solver, Levels)
-        this.scene = new GameScene(this.canvasContainer);
-        this.hud = new window.DOMHUDView(this.config);
+        // WebGL fallback: if the renderer cannot be created with detected quality
+        // params (no/limited WebGL), retry once with LOW tier (antialias off,
+        // mediump) before giving up — degrades gracefully instead of a blank page.
+        try {
+            this.scene = new GameScene(this.canvasContainer);
+        } catch (webglError) {
+            const lowParams = window.DeviceProfile ? window.DeviceProfile.tiers.LOW : undefined;
+            console.warn('GameScene failed with detected quality — retrying with LOW tier:', webglError);
+            this.scene = new GameScene(this.canvasContainer, lowParams);
+        }
         this.audio = window.sounds;
         this.feedback = new window.DeviceFeedbackAdapter(this.config);
+        this.hud = new window.DOMHUDView(this.config, this.feedback);
         this.storage = window.api;
         this.solver = window.api;
         this.levelRepo = new window.LevelRepository({
@@ -154,6 +163,12 @@ class GameController {
         document.getElementById('btn-add-bolt')?.addEventListener('click', () => this.useCases.addExtraBolt());
         document.getElementById('btn-hint')?.addEventListener('click', () => this.useCases.requestHint());
         document.getElementById('btn-sound')?.addEventListener('click', () => this.toggleSound());
+        document.getElementById('btn-haptics')?.addEventListener('click', () => this.toggleHaptics());
+        // iOS Safari has no vibration API — hide the toggle there
+        if (!('vibrate' in navigator)) {
+            document.getElementById('btn-haptics')?.classList.add('hidden');
+        }
+        this.syncHapticsIcon();
         document.getElementById('btn-shop')?.addEventListener('click', () => this.openShop());
         document.getElementById('shop-close')?.addEventListener('click', () => this.hud.toggleModal('shop-modal', false));
         document.getElementById('btn-trophies')?.addEventListener('click', () => {
@@ -257,6 +272,21 @@ class GameController {
         const soundSvg = document.getElementById('sound-svg');
         if (soundSvg) {
             soundSvg.innerHTML = `<use href="#${muted ? 'icon-mute' : 'icon-sound'}"/>`;
+        }
+    }
+
+    toggleHaptics() {
+        const on = this.feedback.toggleEnabled();
+        this.syncHapticsIcon();
+        if (on) {
+            this.feedback.triggerSelect(); // confirmatory buzz when re-enabling
+        }
+    }
+
+    syncHapticsIcon() {
+        const svg = document.getElementById('haptics-svg');
+        if (svg && this.feedback) {
+            svg.innerHTML = `<use href="#${this.feedback.enabled ? 'icon-vibration-on' : 'icon-vibration-off'}"/>`;
         }
     }
 

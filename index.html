@@ -5,10 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>مهره‌چین سلطنتی پارسی</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=2.2.1">
+    <!-- Fonts are embedded as base64 @font-face inside styles.css (no external font requests) -->
+    <link rel="stylesheet" href="styles.css?v=2.2.2">
 </head>
 
 <body>
@@ -82,6 +80,19 @@
 
             <symbol id="icon-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(212, 175, 55, 0.4)" stroke="#9a7d0a"/>
+                <line x1="22" y1="2" x2="2" y2="22" stroke="#ee5253" stroke-width="2"/>
+            </symbol>
+
+            <symbol id="icon-vibration-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="4" width="8" height="16" rx="1.5" fill="url(#goldGrad)" stroke="#ffd700"/>
+                <line x1="12" y1="17" x2="12" y2="17.01" stroke="#ffd700"/>
+                <path d="M4.5 8a6.5 6.5 0 0 1 0 8" stroke="#ffd700"/>
+                <path d="M19.5 8a6.5 6.5 0 0 0 0 8" stroke="#ffd700"/>
+            </symbol>
+
+            <symbol id="icon-vibration-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="4" width="8" height="16" rx="1.5" fill="rgba(212, 175, 55, 0.4)" stroke="#9a7d0a"/>
+                <line x1="12" y1="17" x2="12" y2="17.01" stroke="#9a7d0a"/>
                 <line x1="22" y1="2" x2="2" y2="22" stroke="#ee5253" stroke-width="2"/>
             </symbol>
 
@@ -255,8 +266,11 @@
                 <div id="moves-count" class="moves-hud">حرکت: ۰ | ★★★</div>
             </div>
 
-            <!-- Right Actions: Audio & Restart -->
+            <!-- Right Actions: Audio, Haptics & Restart -->
             <div class="top-actions-right">
+                <button id="btn-haptics" class="icon-btn" title="لرزش">
+                    <svg class="royal-icon" id="haptics-svg"><use href="#icon-vibration-on"/></svg>
+                </button>
                 <button id="btn-sound" class="icon-btn" title="صدا">
                     <svg class="royal-icon" id="sound-svg"><use href="#icon-sound"/></svg>
                 </button>
@@ -444,22 +458,23 @@
     </div>
 
     <!-- Scripts -->
-    <script src="js/three.min.js?v=2.2.1"></script>
-    <script src="js/core/config.js?v=2.2.1"></script>
-    <script src="js/core/rules.js?v=2.2.1"></script>
-    <script src="js/core/state.js?v=2.2.1"></script>
-    <script src="js/audio.js?v=2.2.1"></script>
-    <script src="js/levels.js?v=2.2.1"></script>
-    <script src="js/api.js?v=2.2.1"></script>
-    <script src="js/nut.js?v=2.2.1"></script>
-    <script src="js/bolt.js?v=2.2.1"></script>
-    <script src="js/fx.js?v=2.2.1"></script>
-    <script src="js/scene.js?v=2.2.1"></script>
-    <script src="js/adapters/feedbackAdapter.js?v=2.2.1"></script>
-    <script src="js/adapters/levelRepository.js?v=2.2.1"></script>
-    <script src="js/adapters/hudView.js?v=2.2.1"></script>
-    <script src="js/usecases/gameUseCases.js?v=2.2.1"></script>
-    <script src="js/game.js?v=2.2.1"></script>
+    <script src="js/three.min.js?v=2.2.2"></script>
+    <script src="js/core/config.js?v=2.2.2"></script>
+    <script src="js/core/deviceProfile.js?v=2.2.2"></script>
+    <script src="js/core/rules.js?v=2.2.2"></script>
+    <script src="js/core/state.js?v=2.2.2"></script>
+    <script src="js/audio.js?v=2.2.2"></script>
+    <script src="js/levels.js?v=2.2.2"></script>
+    <script src="js/api.js?v=2.2.2"></script>
+    <script src="js/nut.js?v=2.2.2"></script>
+    <script src="js/bolt.js?v=2.2.2"></script>
+    <script src="js/fx.js?v=2.2.2"></script>
+    <script src="js/scene.js?v=2.2.2"></script>
+    <script src="js/adapters/feedbackAdapter.js?v=2.2.2"></script>
+    <script src="js/adapters/levelRepository.js?v=2.2.2"></script>
+    <script src="js/adapters/hudView.js?v=2.2.2"></script>
+    <script src="js/usecases/gameUseCases.js?v=2.2.2"></script>
+    <script src="js/game.js?v=2.2.2"></script>
 </body>
 
 </html>

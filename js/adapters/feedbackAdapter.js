@@ -14,6 +14,41 @@
         constructor(config) {
             this.config = config || global.GameConfig;
             this.hasVibration = typeof navigator !== 'undefined' && Boolean(navigator.vibrate);
+
+            // Persisted haptics preference (default ON). Node-safe: guarded reads.
+            let stored = null;
+            try {
+                if (typeof localStorage !== 'undefined' && this.config.STORAGE_KEYS) {
+                    stored = localStorage.getItem(this.config.STORAGE_KEYS.HAPTICS_ENABLED);
+                }
+            } catch (e) {
+                // Storage blocked/unavailable — fall back to default
+            }
+            this.enabled = stored !== '0';
+        }
+
+        /**
+         * Enable/disable haptic feedback and persist the choice.
+         * @param {boolean} on
+         */
+        setEnabled(on) {
+            this.enabled = Boolean(on);
+            try {
+                if (typeof localStorage !== 'undefined' && this.config.STORAGE_KEYS) {
+                    localStorage.setItem(this.config.STORAGE_KEYS.HAPTICS_ENABLED, this.enabled ? '1' : '0');
+                }
+            } catch (e) {
+                // Storage blocked — setting applies for this session only
+            }
+        }
+
+        /**
+         * Toggle haptics; returns the new state.
+         * @returns {boolean}
+         */
+        toggleEnabled() {
+            this.setEnabled(!this.enabled);
+            return this.enabled;
         }
 
         /**
@@ -21,6 +56,7 @@
          * @param {number|Array<number>} pattern
          */
         vibrate(pattern) {
+            if (!this.enabled) return;
             if (this.hasVibration) {
                 try {
                     navigator.vibrate(pattern);

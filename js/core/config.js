@@ -151,7 +151,9 @@
             PLAYER_NAME: 'persian_royal_player_name',
             LAST_LEVEL: 'persian_nut_last_level',
             PROFILE_DATA: 'royal_nut_profile',
-            UNLOCKED_TROPHIES: 'persian_royal_trophies'
+            UNLOCKED_TROPHIES: 'persian_royal_trophies',
+            HAPTICS_ENABLED: 'persian_royal_haptics_enabled',
+            QUALITY_OVERRIDE: 'persian_royal_quality'
         }),
 
         // 11. Royal Trophies & Achievements Roster

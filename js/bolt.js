@@ -2,7 +2,11 @@
 // Replaces low-res bump textures with genuine 3D physical machined trapezoidal thread geometry
 
 class BoltFactory {
-    constructor() {
+    constructor(qualityParams) {
+        this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
+            castShadowMode: 'all',
+            bolt: { latheSegments: 64, threadPitch: 0.072, capSegments: 48, rimSegments: 48, baseSegments: 48, flangeSegments: 40, hitboxSegments: 16, ringSegments: 36 }
+        });
         this.hairlineTexture = this.generateHairlineBrushedTexture();
         this.concentricCapTexture = this.generateConcentricCapTexture();
         this.shadowTexture = this.generateShadowTexture();
@@ -113,7 +117,7 @@ class BoltFactory {
      */
     createPhysicalThreadGeometry(totalHeight, maxStack) {
         const points = [];
-        const pitch = 0.072; // Tight, ultra-crisp thread pitch (~40 threads per bolt)
+        const pitch = this.quality.bolt.threadPitch; // Tight, ultra-crisp thread pitch (~40 threads per bolt on HIGH)
         const rootR = 0.205;  // Inner root of thread
         const crestR = 0.245; // Outer peak/crest of thread
 
@@ -145,8 +149,8 @@ class BoltFactory {
         points.push(new THREE.Vector2(crestR * 0.65, topY + 0.06));
         points.push(new THREE.Vector2(0.01, topY + 0.06));
 
-        // 64 radial segments for pristine circular smoothness
-        const geom = new THREE.LatheGeometry(points, 64);
+        // 64 radial segments for pristine circular smoothness (tier-scaled)
+        const geom = new THREE.LatheGeometry(points, this.quality.bolt.latheSegments);
         geom.computeVertexNormals();
         return { geom, actualHeight: topY + 0.06 };
     }
@@ -181,21 +185,21 @@ class BoltFactory {
         // 1. Genuine 3D Physical Threaded Rod
         const { geom: threadGeom, actualHeight } = this.createPhysicalThreadGeometry(threadRodHeight, maxStack);
         const rodMesh = new THREE.Mesh(threadGeom, this.threadedSteelMaterial);
-        rodMesh.castShadow = true;
+        rodMesh.castShadow = this.quality.castShadowMode !== 'none';
         rodMesh.receiveShadow = true;
         rodMesh.userData = { boltIndex: boltIndex };
         group.add(rodMesh);
 
         // 2. Machined Beveled Top Cap (sits right above 4th nut, matching shot_01.webp)
-        const capGeom = new THREE.CylinderGeometry(0.245 * 0.94, 0.245 * 0.98, 0.08, 48);
+        const capGeom = new THREE.CylinderGeometry(0.245 * 0.94, 0.245 * 0.98, 0.08, this.quality.bolt.capSegments);
         capGeom.translate(0, actualHeight + 0.04, 0);
         const capMesh = new THREE.Mesh(capGeom, this.topCapMaterial);
-        capMesh.castShadow = true;
+        capMesh.castShadow = this.quality.castShadowMode !== 'none';
         capMesh.userData = { boltIndex: boltIndex };
         group.add(capMesh);
 
         // Top cap beveled rim ring
-        const rimGeom = new THREE.TorusGeometry(0.245 * 0.92, 0.018, 16, 48);
+        const rimGeom = new THREE.TorusGeometry(0.245 * 0.92, 0.018, 16, this.quality.bolt.rimSegments);
         rimGeom.rotateX(Math.PI / 2);
         rimGeom.translate(0, actualHeight + 0.08, 0);
         const rimMesh = new THREE.Mesh(rimGeom, this.threadedSteelMaterial);
@@ -203,24 +207,24 @@ class BoltFactory {
         group.add(rimMesh);
 
         // 3. Persian Antique Brass Rosette Base (Sleek, monolithic flanged pedestal)
-        const baseGeom = new THREE.CylinderGeometry(0.72, 0.80, 0.10, 48);
+        const baseGeom = new THREE.CylinderGeometry(0.72, 0.80, 0.10, this.quality.bolt.baseSegments);
         baseGeom.translate(0, 0.05, 0);
         const baseMesh = new THREE.Mesh(baseGeom, this.brassBaseMaterial);
-        baseMesh.castShadow = true;
+        baseMesh.castShadow = this.quality.castShadowMode !== 'none';
         baseMesh.receiveShadow = true;
         baseMesh.userData = { boltIndex: boltIndex };
         group.add(baseMesh);
 
         // Polished Steel Collar Step (Nut seat at y = 0.16)
-        const flangeGeom = new THREE.CylinderGeometry(0.46, 0.52, 0.06, 40);
+        const flangeGeom = new THREE.CylinderGeometry(0.46, 0.52, 0.06, this.quality.bolt.flangeSegments);
         flangeGeom.translate(0, 0.13, 0);
         const flangeMesh = new THREE.Mesh(flangeGeom, this.steelFlangeMaterial);
-        flangeMesh.castShadow = true;
+        flangeMesh.castShadow = this.quality.castShadowMode !== 'none';
         flangeMesh.userData = { boltIndex: boltIndex };
         group.add(flangeMesh);
 
         // 4. Interaction Click Hitbox (Raycast-active, 0 opacity, clean 0.64 non-overlapping radius)
-        const hitGeom = new THREE.CylinderGeometry(0.64, 0.64, actualHeight + 0.6, 16);
+        const hitGeom = new THREE.CylinderGeometry(0.64, 0.64, actualHeight + 0.6, this.quality.bolt.hitboxSegments);
         hitGeom.translate(0, (actualHeight + 0.6) / 2, 0);
         const hitMat = new THREE.MeshBasicMaterial({
             transparent: true,
@@ -230,9 +234,11 @@ class BoltFactory {
         const hitMesh = new THREE.Mesh(hitGeom, hitMat);
         hitMesh.userData = { boltIndex: boltIndex, isHitbox: true };
         group.add(hitMesh);
+        // Expose for hitbox-only raycasting (scene queries group.userData.hitMesh)
+        group.userData.hitMesh = hitMesh;
 
         // 5. Valid Drop Target Glow Ring (Pulsing Persian Gold at base when a compatible nut is lifted)
-        const ringGeom = new THREE.RingGeometry(0.70, 0.98, 36);
+        const ringGeom = new THREE.RingGeometry(0.70, 0.98, this.quality.bolt.ringSegments);
         ringGeom.rotateX(-Math.PI / 2);
         ringGeom.translate(0, 0.015, 0);
         const ringMat = new THREE.MeshBasicMaterial({

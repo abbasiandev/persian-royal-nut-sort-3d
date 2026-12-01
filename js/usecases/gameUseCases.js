@@ -196,9 +196,11 @@
                 colorKey,
                 onNutLanded: (idx) => {
                     this.audio.playClink();
-                    this.feedback.triggerLand();
                 },
                 onComplete: () => {
+                    // Single haptic pulse per move batch (not per nut)
+                    this.feedback.triggerLand();
+
                     // Update Single Source of Truth
                     this.store.applyMove(sourceBoltIndex, targetBoltIndex, transferCount, isUndo);
 

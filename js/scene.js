@@ -3,7 +3,15 @@
 // Encapsulates WebGL rendering, mesh life cycle, and tween animations.
 
 class GameScene {
-    constructor(canvasContainer) {
+    constructor(canvasContainer, qualityParams) {
+        // Quality tier parameters (defaults to DeviceProfile static detection)
+        this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
+            antialias: true, precision: 'highp', maxPixelRatio: 2,
+            shadows: { enabled: true, mapSize: 2048, soft: true }, castShadowMode: 'all',
+            env: { bgWidth: 2048, bgHeight: 1152, bokehCount: 48, tableSize: 1024 },
+            texCacheMax: 4, parallax: true
+        });
+
         this.container = canvasContainer;
         this.width = this.container.clientWidth || window.innerWidth;
         this.height = this.container.clientHeight || window.innerHeight;
@@ -16,15 +24,15 @@ class GameScene {
         this.camera.lookAt(0, 1.4, 0);
 
         this.renderer = new THREE.WebGLRenderer({
-            antialias: true,
+            antialias: this.quality.antialias,
             alpha: true,
             powerPreference: 'high-performance',
-            precision: 'highp'
+            precision: this.quality.precision
         });
         this.renderer.setSize(this.width, this.height);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio));
+        this.renderer.shadowMap.enabled = this.quality.shadows.enabled;
+        this.renderer.shadowMap.type = this.quality.shadows.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.22;
         if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -36,9 +44,19 @@ class GameScene {
         this.targetCamX = 0;
         this.targetCamY = 2.6;
 
-        this.boltFactory = new BoltFactory();
-        this.nutFactory = new NutFactory();
-        this.fx = new FXManager(this.scene);
+        // Theme texture cache: regenerate once per theme, not on every level load
+        this._texCache = new Map();
+        this._texCacheMax = this.quality.texCacheMax;
+        this._cachedTextures = new Set();
+
+        // Camera parallax is only meaningful with a fine pointer (mouse);
+        // touch devices skip it so the camera matrix stops updating every frame.
+        this.parallaxEnabled = this.quality.parallax &&
+            ((typeof window.matchMedia !== 'function') || window.matchMedia('(pointer: fine)').matches);
+
+        this.boltFactory = new BoltFactory(this.quality);
+        this.nutFactory = new NutFactory(this.quality);
+        this.fx = new FXManager(this.scene, this.quality);
 
         // 3D Scene View Entities
         this.boltMeshes = []; // Array<{ boltIndex, group, posX, nutMeshes: Array<Mesh> }>
@@ -52,7 +70,17 @@ class GameScene {
 
         this.animate = this.animate.bind(this);
         this.clock = new THREE.Clock();
-        requestAnimationFrame(this.animate);
+        this._rafId = requestAnimationFrame(this.animate);
+
+        // Pause the render loop entirely while the tab is hidden (mobile battery/GPU saver)
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                cancelAnimationFrame(this._rafId);
+            } else {
+                this.clock.getDelta(); // flush stale time accumulated while hidden
+                this._rafId = requestAnimationFrame(this.animate);
+            }
+        });
     }
 
     setupLighting() {
@@ -63,9 +91,9 @@ class GameScene {
         // Main warm key directional light (Sunset / Palace lantern) - balanced to prevent glare clipping
         const dirLight = new THREE.DirectionalLight(0xffeedd, 1.15);
         dirLight.position.set(4, 9, 7);
-        dirLight.castShadow = true;
-        dirLight.shadow.mapSize.width = 4096;
-        dirLight.shadow.mapSize.height = 4096;
+        dirLight.castShadow = this.quality.shadows.enabled;
+        dirLight.shadow.mapSize.width = this.quality.shadows.mapSize;
+        dirLight.shadow.mapSize.height = this.quality.shadows.mapSize;
         dirLight.shadow.camera.near = 0.5;
         dirLight.shadow.camera.far = 25;
         dirLight.shadow.camera.left = -7;
@@ -198,13 +226,19 @@ class GameScene {
 
     generateLuxuryBackgroundTexture(themeKey = 'AMETHYST', levelIndex = 1) {
         const theme = this.getPalaceTheme(themeKey);
+        const env = this.quality.env;
         const canvas = document.createElement('canvas');
-        canvas.width = 2048;
-        canvas.height = 1152;
+        canvas.width = env.bgWidth;
+        canvas.height = env.bgHeight;
         const ctx = canvas.getContext('2d');
+        // All drawing below uses native 2048×1152 coordinates; the scale
+        // renders it at the tier's resolution (cheap textures on mobile).
+        ctx.scale(env.bgWidth / 2048, env.bgHeight / 1152);
 
+        // Level-independent seed (texture is cached per theme, so it must not vary per level)
+        const themeSeed = (themeKey.charCodeAt(0) + themeKey.length) * 7.7;
         const pseudoRand = (i) => {
-            const x = Math.sin(levelIndex * 127.1 + i * 311.7) * 43758.5453123;
+            const x = Math.sin(themeSeed * 127.1 + i * 311.7) * 43758.5453123;
             return x - Math.floor(x);
         };
 
@@ -236,8 +270,9 @@ class GameScene {
         ctx.fillStyle = lampGrad;
         ctx.fillRect(1260, 120, 788, 900);
 
-        // 4. Procedural Persian Architectural Arch
-        const archType = Math.abs(levelIndex) % 3;
+        // 4. Procedural Persian Architectural Arch (stable per theme)
+        const ARCH_TYPES = { TURQUOISE: 0, POMEGRANATE: 1, EMERALD: 2, AMETHYST: 0 };
+        const archType = (ARCH_TYPES[themeKey] !== undefined) ? ARCH_TYPES[themeKey] : (themeKey.length % 3);
         ctx.save();
 
         if (archType === 0) {
@@ -354,7 +389,7 @@ class GameScene {
         }
 
         // 7. Bokeh Dust Motes & Golden Light Particles
-        for (let i = 0; i < 48; i++) {
+        for (let i = 0; i < env.bokehCount; i++) {
             const bx = pseudoRand(i * 3 + 1) * 2048;
             const by = pseudoRand(i * 3 + 2) * 1050;
             const bRadius = 4 + pseudoRand(i * 3 + 3) * 32;
@@ -379,10 +414,13 @@ class GameScene {
     }
 
     generateTableTexture(themeKey = 'TURQUOISE') {
+        const tableSize = this.quality.env.tableSize;
         const tableCanvas = document.createElement('canvas');
-        tableCanvas.width = 1024;
-        tableCanvas.height = 1024;
+        tableCanvas.width = tableSize;
+        tableCanvas.height = tableSize;
         const ctx = tableCanvas.getContext('2d');
+        // Native 1024² coordinates, rendered at the tier's resolution
+        ctx.scale(tableSize / 1024, tableSize / 1024);
 
         // 1. Rich dark antique walnut wood base
         const woodGrad = ctx.createRadialGradient(512, 512, 80, 512, 512, 650);
@@ -451,10 +489,31 @@ class GameScene {
     updateThemeBackground(dominantColorKey = 'TURQUOISE', levelIndex = 1) {
         const theme = this.getPalaceTheme(dominantColorKey);
 
-        if (this.bgTexture) {
-            this.bgTexture.dispose();
+        // Cache textures per theme (generation is expensive; theme only changes every few levels)
+        let cached = this._texCache.get(dominantColorKey);
+        if (!cached) {
+            // LRU eviction of the oldest theme when the cache is full
+            if (this._texCache.size >= this._texCacheMax) {
+                const oldestKey = this._texCache.keys().next().value;
+                const oldest = this._texCache.get(oldestKey);
+                if (oldest) {
+                    if (oldest.bg) oldest.bg.dispose();
+                    if (oldest.table) oldest.table.dispose();
+                    this._cachedTextures.delete(oldest.bg);
+                    this._cachedTextures.delete(oldest.table);
+                }
+                this._texCache.delete(oldestKey);
+            }
+            cached = {
+                bg: this.generateLuxuryBackgroundTexture(dominantColorKey, levelIndex),
+                table: this.generateTableTexture(dominantColorKey)
+            };
+            this._texCache.set(dominantColorKey, cached);
+            this._cachedTextures.add(cached.bg);
+            this._cachedTextures.add(cached.table);
         }
-        this.bgTexture = this.generateLuxuryBackgroundTexture(dominantColorKey, levelIndex);
+
+        this.bgTexture = cached.bg;
         this.scene.background = this.bgTexture;
 
         if (this.leftRimLight) {
@@ -465,8 +524,12 @@ class GameScene {
         }
 
         if (this.tableMesh && this.tableMesh.material) {
-            if (this.tableMesh.material.map) this.tableMesh.material.map.dispose();
-            this.tableMesh.material.map = this.generateTableTexture(dominantColorKey);
+            // Dispose a replaced non-cached map (e.g. the initial setupEnvironment texture)
+            const oldMap = this.tableMesh.material.map;
+            if (oldMap && oldMap !== cached.table && !this._cachedTextures.has(oldMap)) {
+                oldMap.dispose();
+            }
+            this.tableMesh.material.map = cached.table;
             this.tableMesh.material.needsUpdate = true;
         }
 
@@ -505,12 +568,14 @@ class GameScene {
     setupEventListeners() {
         window.addEventListener('resize', () => this.onWindowResize());
 
-        window.addEventListener('pointermove', (e) => {
-            const normX = (e.clientX / window.innerWidth) * 2 - 1;
-            const normY = (e.clientY / window.innerHeight) * 2 - 1;
-            this.targetCamX = normX * 0.35;
-            this.targetCamY = 2.6 - normY * 0.20;
-        });
+        if (this.parallaxEnabled) {
+            window.addEventListener('pointermove', (e) => {
+                const normX = (e.clientX / window.innerWidth) * 2 - 1;
+                const normY = (e.clientY / window.innerHeight) * 2 - 1;
+                this.targetCamX = normX * 0.35;
+                this.targetCamY = 2.6 - normY * 0.20;
+            });
+        }
 
         this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     }
@@ -559,7 +624,10 @@ class GameScene {
         this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
         this.raycaster.setFromCamera(this.mouse, this.camera);
-        const intersects = this.raycaster.intersectObjects(this.scene.children, true);
+        // Raycast only against bolt hitboxes (explicit list) instead of the whole
+        // scene graph — avoids intersecting FX meshes, spirals, confetti and particles.
+        const hitboxes = this.boltMeshes.map(b => b.group.userData.hitMesh).filter(Boolean);
+        const intersects = this.raycaster.intersectObjects(hitboxes, false);
 
         for (let hit of intersects) {
             let obj = hit.object;
@@ -716,27 +784,16 @@ class GameScene {
         const liftingAnims = this.activeAnimations.filter(a => a.type === 'linear' || a.isLifted);
         if (liftingAnims.length === 0) return;
 
-        const startTime = performance.now();
-        const wobbleDuration = 260;
-        const baseXs = liftingAnims.map(a => a.mesh.position.x);
-
-        const wobbleAnim = () => {
-            const elapsed = performance.now() - startTime;
-            if (elapsed < wobbleDuration) {
-                const progress = elapsed / wobbleDuration;
-                const decay = 1 - progress;
-                const offset = Math.sin(progress * Math.PI * 6) * 0.14 * decay;
-                liftingAnims.forEach((anim, i) => {
-                    anim.mesh.position.x = baseXs[i] + offset;
-                });
-                requestAnimationFrame(wobbleAnim);
-            } else {
-                liftingAnims.forEach((anim, i) => {
-                    anim.mesh.position.x = baseXs[i];
-                });
-            }
+        // State-based wobble, advanced by the main rAF loop (no nested requestAnimationFrame)
+        const animCfg = (window.GameConfig && window.GameConfig.ANIMATION) || {};
+        this.wobble = {
+            anims: liftingAnims,
+            elapsed: 0,
+            duration: (animCfg.WOBBLE_DURATION_MS || 260) / 1000,
+            amplitude: animCfg.WOBBLE_AMPLITUDE || 0.14,
+            frequency: animCfg.WOBBLE_FREQUENCY || 6.0,
+            baseXs: liftingAnims.map(a => a.mesh.position.x)
         };
-        requestAnimationFrame(wobbleAnim);
     }
 
     pulseHintSourceBolt(boltIndex) {
@@ -993,11 +1050,26 @@ class GameScene {
                 this.activeAnimations.splice(i, 1);
             }
         }
+
+        // Advance hover wobble (folded in from the former nested rAF loop)
+        if (this.wobble) {
+            const w = this.wobble;
+            w.elapsed += delta;
+            const p = w.elapsed / w.duration;
+            if (p >= 1) {
+                w.anims.forEach((anim, i) => { anim.mesh.position.x = w.baseXs[i]; });
+                this.wobble = null;
+            } else {
+                const offset = Math.sin(p * Math.PI * w.frequency) * w.amplitude * (1 - p);
+                w.anims.forEach((anim, i) => { anim.mesh.position.x = w.baseXs[i] + offset; });
+            }
+        }
     }
 
     animate() {
-        requestAnimationFrame(this.animate);
-        const delta = this.clock.getDelta();
+        this._rafId = requestAnimationFrame(this.animate);
+        // Clamp delta: THREE r128 Clock.getDelta() is unclamped (huge jump after tab resume)
+        const delta = Math.min(this.clock.getDelta(), 0.05);
 
         if (this.targetCamX !== undefined) {
             this.camera.position.x += (this.targetCamX - this.camera.position.x) * 0.05;

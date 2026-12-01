@@ -20,6 +20,7 @@ const filesToBundle = {
     '/styles.css': { path: 'styles.css', type: 'text/css; charset=utf-8' },
     '/js/three.min.js': { path: 'js/three.min.js', type: 'application/javascript; charset=utf-8' },
     '/js/core/config.js': { path: 'js/core/config.js', type: 'application/javascript; charset=utf-8' },
+    '/js/core/deviceProfile.js': { path: 'js/core/deviceProfile.js', type: 'application/javascript; charset=utf-8' },
     '/js/core/rules.js': { path: 'js/core/rules.js', type: 'application/javascript; charset=utf-8' },
     '/js/core/state.js': { path: 'js/core/state.js', type: 'application/javascript; charset=utf-8' },
     '/js/audio.js': { path: 'js/audio.js', type: 'application/javascript; charset=utf-8' },

@@ -1,14 +1,50 @@
 // Visual Effects (FX) Engine for Persian Nut Sort Game
 
 class FXManager {
-    constructor(scene) {
+    constructor(scene, qualityParams) {
         this.scene = scene;
+        this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
+            fx: { trailPoolSize: 120, confettiCount: 150, spiralStars: 30, spiralGlow: true }
+        });
         this.activeSpirals = new Map(); // boltIndex -> { mesh, stars, rotationSpeed }
-        this.trailParticles = [];
         this.confettiParticles = [];
         this.clock = new THREE.Clock();
 
         this.particleTexture = this.generateStarTexture();
+
+        // Pre-allocated trail particle pool (no per-frame geometry/material allocation)
+        this.trailPool = [];
+        this.trailCursor = 0;
+        const poolSize = this.quality.fx.trailPoolSize;
+        for (let i = 0; i < poolSize; i++) {
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+            const mat = new THREE.PointsMaterial({
+                size: 0.28,
+                color: 0xa55eea,
+                map: this.particleTexture,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const points = new THREE.Points(geom, mat);
+            points.visible = false;
+            points.frustumCulled = false;
+            this.scene.add(points);
+            this.trailPool.push({
+                points: points,
+                geom: geom,
+                mat: mat,
+                life: 0,
+                velocity: new THREE.Vector3()
+            });
+        }
+
+        // Shared confetti resources (one geometry, one material per color)
+        this.confettiGeometry = new THREE.PlaneGeometry(0.12, 0.12);
+        this.confettiMaterials = [0x00d2d3, 0xf1c40f, 0xee5253, 0x2e86de, 0x10ac84, 0x8854d0]
+            .map(color => new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
     }
 
     generateStarTexture() {
@@ -77,19 +113,22 @@ class FXManager {
         const spiralMesh = new THREE.Mesh(tubeGeom, tubeMat);
         group.add(spiralMesh);
 
-        // Secondary glow ribbon
-        const tubeGeom2 = new THREE.TubeGeometry(curve, 80, 0.09, 8, false);
-        const tubeMat2 = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            transparent: true,
-            opacity: 0.4,
-            blending: THREE.AdditiveBlending
-        });
-        const glowMesh = new THREE.Mesh(tubeGeom2, tubeMat2);
-        group.add(glowMesh);
+        // Secondary glow ribbon (skipped on LOW tier)
+        let glowMesh = null;
+        if (this.quality.fx.spiralGlow) {
+            const tubeGeom2 = new THREE.TubeGeometry(curve, 80, 0.09, 8, false);
+            const tubeMat2 = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.4,
+                blending: THREE.AdditiveBlending
+            });
+            glowMesh = new THREE.Mesh(tubeGeom2, tubeMat2);
+            group.add(glowMesh);
+        }
 
         // 2. Sparkle Star Particle Halo
-        const starCount = 30;
+        const starCount = this.quality.fx.spiralStars;
         const starGeom = new THREE.BufferGeometry();
         const positions = new Float32Array(starCount * 3);
         const scales = new Float32Array(starCount);
@@ -140,47 +179,40 @@ class FXManager {
     }
 
     // Spawn flight trail particle behind flying nut (like shot_01.webp violet trail)
+    // Uses the pre-allocated pool — zero geometry/material allocation per call.
     spawnTrailParticle(pos, colorHex = 0xa55eea) {
-        const geom = new THREE.BufferGeometry();
-        geom.setAttribute('position', new THREE.Float32BufferAttribute([pos.x, pos.y, pos.z], 3));
+        // Recycle a dead slot; fall back to round-robin over the oldest slot
+        let slot = null;
+        for (let i = 0; i < this.trailPool.length; i++) {
+            const candidate = this.trailPool[this.trailCursor];
+            this.trailCursor = (this.trailCursor + 1) % this.trailPool.length;
+            if (candidate.life <= 0) { slot = candidate; break; }
+        }
+        if (!slot) return;
 
-        const mat = new THREE.PointsMaterial({
-            size: 0.28,
-            color: colorHex,
-            map: this.particleTexture,
-            transparent: true,
-            opacity: 0.9,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-        });
-
-        const p = new THREE.Points(geom, mat);
-        this.scene.add(p);
-        this.trailParticles.push({
-            mesh: p,
-            life: 1.0,
-            decay: 2.4, // disappears in ~0.4s
-            velocity: new THREE.Vector3(
-                (Math.random() - 0.5) * 0.2,
-                (Math.random() - 0.5) * 0.2,
-                (Math.random() - 0.5) * 0.2
-            )
-        });
+        slot.mat.color.setHex(colorHex);
+        const posAttr = slot.geom.attributes.position;
+        posAttr.setXYZ(0, pos.x, pos.y, pos.z);
+        posAttr.needsUpdate = true;
+        slot.points.visible = true;
+        slot.mat.opacity = 0.9;
+        slot.mat.size = 0.28;
+        slot.life = 1.0;
+        slot.decay = 2.4; // disappears in ~0.4s
+        slot.velocity.set(
+            (Math.random() - 0.5) * 0.2,
+            (Math.random() - 0.5) * 0.2,
+            (Math.random() - 0.5) * 0.2
+        );
     }
 
     // Confetti celebration for victory
     spawnVictoryConfetti() {
-        const count = 150;
-        const colors = [0x00d2d3, 0xf1c40f, 0xee5253, 0x2e86de, 0x10ac84, 0x8854d0];
+        const count = this.quality.fx.confettiCount;
 
         for (let i = 0; i < count; i++) {
-            const geom = new THREE.PlaneGeometry(0.12, 0.12);
-            const color = colors[Math.floor(Math.random() * colors.length)];
-            const mat = new THREE.MeshBasicMaterial({
-                color: color,
-                side: THREE.DoubleSide
-            });
-            const mesh = new THREE.Mesh(geom, mat);
+            const mat = this.confettiMaterials[Math.floor(Math.random() * this.confettiMaterials.length)];
+            const mesh = new THREE.Mesh(this.confettiGeometry, mat);
 
             mesh.position.set(
                 (Math.random() - 0.5) * 8,
@@ -215,7 +247,9 @@ class FXManager {
             // Pulsing opacity
             const pulse = 0.7 + 0.3 * Math.sin(now * 0.005);
             item.spiralMesh.material.opacity = pulse;
-            item.glowMesh.material.opacity = pulse * 0.5;
+            if (item.glowMesh) {
+                item.glowMesh.material.opacity = pulse * 0.5;
+            }
 
             // Float stars slightly
             const positions = item.starsMesh.geometry.attributes.position.array;
@@ -226,19 +260,17 @@ class FXManager {
             item.starsMesh.geometry.attributes.position.needsUpdate = true;
         });
 
-        // Animate trail particles
-        for (let i = this.trailParticles.length - 1; i >= 0; i--) {
-            const p = this.trailParticles[i];
+        // Animate pooled trail particles
+        for (let i = 0; i < this.trailPool.length; i++) {
+            const p = this.trailPool[i];
+            if (p.life <= 0) continue;
             p.life -= p.decay * delta;
             if (p.life <= 0) {
-                this.scene.remove(p.mesh);
-                p.mesh.geometry.dispose();
-                p.mesh.material.dispose();
-                this.trailParticles.splice(i, 1);
+                p.points.visible = false;
             } else {
-                p.mesh.position.addScaledVector(p.velocity, delta);
-                p.mesh.material.opacity = p.life * 0.9;
-                p.mesh.material.size = 0.28 * (1 + (1 - p.life) * 0.8);
+                p.points.position.addScaledVector(p.velocity, delta);
+                p.mat.opacity = p.life * 0.9;
+                p.mat.size = 0.28 * (1 + (1 - p.life) * 0.8);
             }
         }
 
@@ -247,9 +279,7 @@ class FXManager {
             const c = this.confettiParticles[i];
             c.life -= delta;
             if (c.life <= 0) {
-                this.scene.remove(c.mesh);
-                c.mesh.geometry.dispose();
-                c.mesh.material.dispose();
+                this.scene.remove(c.mesh); // geometry/material are shared — never disposed here
                 this.confettiParticles.splice(i, 1);
             } else {
                 c.vel.y -= 9.8 * delta; // Gravity

@@ -1,6 +1,5 @@
 /* Persian Royal Nut Sort Game Stylesheet - Enhanced Quality Edition */
-
-@import url('https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;600;700;800&display=swap');
+/* Fonts are embedded below as base64 @font-face (no external font requests) */
 
 @font-face {
     font-family: 'Lalezar';
@@ -111,7 +110,6 @@ body {
     height: 120px;
     background: radial-gradient(circle, rgba(255, 215, 0, 0.45) 0%, rgba(212, 175, 55, 0.15) 50%, transparent 70%);
     border-radius: 50%;
-    animation: pulseGlow 2.5s infinite alternate ease-in-out;
 }
 
 .splash-crown {
@@ -603,7 +601,6 @@ body {
     width: 100%;
     height: 100%;
     background: rgba(4, 9, 18, 0.88);
-    backdrop-filter: blur(8px);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -940,9 +937,10 @@ body {
     animation: buttonPulse 2.2s infinite;
 }
 
+/* Transform-only pulse: animating box-shadow forces continuous paint on mobile GPUs */
 @keyframes buttonPulse {
-    0%, 100% { box-shadow: 0 4px 15px rgba(243, 156, 18, 0.4); }
-    50% { box-shadow: 0 6px 25px rgba(255, 215, 0, 0.75); }
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.035); }
 }
 
 /* ==================================================================== */
@@ -1517,5 +1515,29 @@ body {
     align-items: center;
     justify-content: center;
     background: radial-gradient(circle, rgba(255, 215, 0, 0.3), transparent 70%);
-    animation: royalPulseGlow 2s infinite ease-in-out;
+}
+
+/* ==================================================================== */
+/* Performance & Accessibility Guards                                    */
+/* ==================================================================== */
+
+/* Frosted-glass modal blur: desktop (fine pointer) only — mobile GPUs pay
+   heavily for backdrop-filter; the rgba background alone still dims cleanly. */
+@supports (backdrop-filter: blur(8px)) {
+    @media (pointer: fine) {
+        .modal-backdrop {
+            backdrop-filter: blur(8px);
+        }
+    }
+}
+
+/* Respect the OS reduce-motion preference: disable all animation/transitions */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }
