@@ -186,7 +186,7 @@
                     this.safeTimeout(() => {
                         item.classList.add('pop-active');
                         if (global.sounds?.playStarPop) global.sounds.playStarPop(idx);
-                        if (this.feedback) this.feedback.triggerStarPop();
+                        // Victory stars are visual/audio only; never vibrate during the win celebration.
                     }, idx * this.config.ANIMATION.STAR_POP_STAGGER_MS);
                 });
             }, this.config.ANIMATION.STAR_POP_INITIAL_DELAY_MS);
