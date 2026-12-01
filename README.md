@@ -32,9 +32,6 @@
 npm start
 # یا با نود مستقیم:
 node backend/server.js
-```
-سپس در مرورگر باز کنید:
-👉 **http://localhost:8085**
 
 ### اجرای تست‌های خودکار (CI Test Suite):
 ```bash
