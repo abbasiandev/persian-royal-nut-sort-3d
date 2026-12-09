@@ -315,25 +315,11 @@
         // Use Case 5: Check Deadlock Status (Sequence Token Protected)
         // ====================================================================
 
-        async checkDeadlockStatus() {
+        checkDeadlockStatus() {
             const snapshot = this.store.getSnapshot();
-            const currentToken = snapshot.sequenceToken;
-
-            // Zero-latency mathematical evaluation
+            // Zero-latency local mathematical deadlock evaluation (eliminates redundant per-move HTTP POST)
             const localDeadlock = this.rules.isDeadlock(snapshot.boltColors, this.config.PHYSICS.STACK_MAX);
-            if (localDeadlock) {
-                this.store.setDeadlock(true);
-                return;
-            }
-
-            try {
-                const res = await this.solver.checkDeadlock(snapshot.boltColors);
-                if (!this.store.isTokenCurrent(currentToken)) return;
-
-                this.store.setDeadlock(Boolean(res && res.isDeadlock));
-            } catch (err) {
-                this.store.setDeadlock(false);
-            }
+            this.store.setDeadlock(localDeadlock);
         }
 
         // ====================================================================

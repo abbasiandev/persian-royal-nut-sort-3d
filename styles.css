@@ -197,8 +197,14 @@ body {
     overflow: hidden;
 }
 
+#game-container canvas {
+    display: block;
+    will-change: transform;
+}
+
 /* HUD Overlay with iOS Notch / Safe-Area Inset Support */
 #hud-overlay {
+    contain: layout style;
     position: absolute;
     top: 0;
     left: 0;
@@ -1541,6 +1547,34 @@ body {
 
 #trophy-celebration-modal {
     z-index: 120;
+}
+
+/* Mobile Chrome Skia Compositor Guard: keep HUD layers crisp & lightweight over WebGL */
+@media (pointer: coarse) {
+    .player-profile-pill,
+    .treasury-pill,
+    .icon-btn {
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .action-btn {
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .level-crest {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .royal-icon {
+        filter: none !important;
+    }
+
+    .treasury-pill .coin-icon,
+    .welcome-crown .royal-icon,
+    .celebration-trophy .royal-icon,
+    .splash-emblem .royal-icon {
+        filter: none !important;
+    }
 }
 
 /* Respect the OS reduce-motion preference: disable all animation/transitions */

@@ -114,7 +114,7 @@ function restoreGlobal(key, value) {
 
 console.log('\n📱 Mobile render-quality regressions');
 
-test('Retina iPhone uses antialiased MID quality instead of LOW', () => {
+test('Retina iPhone uses antialiased MID quality with ultra-fast MatCap mode and no shadow pass', () => {
     const profile = detectProfile({
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
         coarse: true,
@@ -124,10 +124,12 @@ test('Retina iPhone uses antialiased MID quality instead of LOW', () => {
     });
     assert.strictEqual(profile.tier, 'MID');
     assert.strictEqual(profile.params.antialias, true);
-    assert.strictEqual(profile.params.shadows.enabled, true);
+    assert.strictEqual(profile.params.renderMode, 'matcap');
+    assert.strictEqual(profile.params.shadows.enabled, false);
+    assert.strictEqual(profile.params.nut.includeInnerThread, false);
 });
 
-test('High-DPR modern Android uses MID quality', () => {
+test('High-DPR modern Android (e.g. Redmi Note 12) uses MID quality with MatCap shader pipeline', () => {
     const profile = detectProfile({
         userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile',
         coarse: true,
@@ -136,6 +138,23 @@ test('High-DPR modern Android uses MID quality', () => {
         dpr: 2.75
     });
     assert.strictEqual(profile.tier, 'MID');
+    assert.strictEqual(profile.params.renderMode, 'matcap');
+    assert.strictEqual(profile.params.shadows.enabled, false);
+    assert(profile.params.maxPixelRatio <= 1.6);
+});
+
+test('Known budget/mid-range mobile GPUs (Adreno 610, Mali-G52) are recognized for aggressive DPR cap', () => {
+    const profile = detectProfile({
+        userAgent: 'Mozilla/5.0 (Linux; Android 13; Redmi Note 12) Chrome/131.0 Mobile',
+        coarse: true,
+        cores: 8,
+        memory: 4,
+        dpr: 2.75
+    });
+    assert.strictEqual(profile.isWeakMobileGPU('Adreno (TM) 610'), true);
+    assert.strictEqual(profile.isWeakMobileGPU('ARM Mali-G52 MC2'), true);
+    assert.strictEqual(profile.isWeakMobileGPU('Apple GPU'), false);
+    assert.strictEqual(profile.isWeakMobileGPU('NVIDIA GeForce RTX 4080'), false);
 });
 
 test('Genuinely limited phone hardware still uses LOW quality', () => {
@@ -149,7 +168,7 @@ test('Genuinely limited phone hardware still uses LOW quality', () => {
     assert.strictEqual(profile.tier, 'LOW');
 });
 
-test('High-DPR desktop remains on HIGH quality', () => {
+test('HIGH desktop tier retains PBR + Soft Shadows pipeline', () => {
     const profile = detectProfile({
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         coarse: false,
@@ -158,6 +177,9 @@ test('High-DPR desktop remains on HIGH quality', () => {
         dpr: 3
     });
     assert.strictEqual(profile.tier, 'HIGH');
+    assert.strictEqual(profile.params.renderMode, 'pbr');
+    assert.strictEqual(profile.params.shadows.enabled, true);
+    assert.strictEqual(profile.params.nut.includeInnerThread, true);
 });
 
 test('Manual quality override still wins over automatic detection', () => {
@@ -429,6 +451,10 @@ test('Edge bundle is fresh and free of victory crash and Retina demotion regress
     assert(bundle.includes('/api/rewards/win'), 'Bundle must serve /api/rewards/win JSON route');
     assert(bundle.includes('createDynamicsCompressor'), 'Bundle must include anti-clipping audio compressor');
     assert(bundle.includes('PMREMGenerator'), 'Bundle must include studio IBL PMREM environment');
+    assert(bundle.includes('MeshMatcapMaterial'), 'Bundle must include mobile MatCap pipeline');
+    assert(bundle.includes('createStudioMatcaps'), 'Bundle must include Studio MatCap generator');
+    assert(bundle.includes('isWeakMobileGPU'), 'Bundle must include GPU-aware pixelRatio detector');
+    assert(bundle.includes('alpha: false'), 'Bundle must use opaque WebGL swapchain for Chrome Android overlay');
 });
 
 console.log(`\n🎉 ALL ${passedTests} MOBILE REGRESSION TESTS PASSED!\n`);

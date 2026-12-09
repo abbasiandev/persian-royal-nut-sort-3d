@@ -12,19 +12,69 @@
     'use strict';
 
     // Concrete parameter values per quality tier.
-    // All tiers use highp precision + IBL-backed MeshStandardMaterial bolts so
-    // metallic threads stay crisp, smooth, and moiré-free on every phone screen.
+    // Mobile tiers (LOW/MID) use the ultra-fast studio MatCap pipeline + contact AO
+    // shadow discs so mid-range phones (e.g. Redmi Note 12 / Adreno 610, Mali-G52)
+    // run at a locked 60 FPS with crisp metallic bolts and vivid jewel enamel nuts.
     const TIERS = {
         LOW: Object.freeze({
             tier: 'LOW',
+            renderMode: 'matcap',
             antialias: false,
             precision: 'highp',
-            maxPixelRatio: 1.5,
+            maxPixelRatio: 1.25,
+            minPixelRatio: 1.0,
             shadows: { enabled: false, mapSize: 512, soft: false },
             castShadowMode: 'none', // 'none' | 'structural' | 'all'
             nut: {
-                materialClass: 'standard',   // fast single-lobe PBR with IBL
-                sharedMaterials: true,       // one material per color, no per-nut clone
+                materialClass: 'matcap',
+                sharedMaterials: true,
+                includeInnerThread: false,
+                clearcoat: 0,
+                transmission: 0,
+                holeSegments: 16,
+                extrudeSteps: 1,
+                bevelSegments: 2,
+                innerThreadRadialSeg: 12,
+                innerThreadHeightSeg: 1
+            },
+            bolt: {
+                radialSegments: 22,
+                latheSegments: 22,
+                threadPitch: 0.092,
+                threadTexWidth: 256,
+                threadTexHeight: 512,
+                capSegments: 22,
+                rimSegments: 22,
+                baseSegments: 22,
+                flangeSegments: 22,
+                hitboxSegments: 8,
+                ringSegments: 22
+            },
+            fx: {
+                trailPoolSize: 36,
+                confettiCount: 48,
+                spiralStars: 12,
+                spiralGlow: false,
+                trailStride: 2
+            },
+            env: { bgWidth: 768, bgHeight: 432, bokehCount: 16, tableSize: 512 },
+            texCacheMax: 2,
+            parallax: false
+        }),
+
+        MID: Object.freeze({
+            tier: 'MID',
+            renderMode: 'matcap',
+            antialias: true,
+            precision: 'highp',
+            maxPixelRatio: 1.6,
+            minPixelRatio: 1.1,
+            shadows: { enabled: false, mapSize: 1024, soft: false },
+            castShadowMode: 'none',
+            nut: {
+                materialClass: 'matcap',
+                sharedMaterials: true,
+                includeInnerThread: false,
                 clearcoat: 0,
                 transmission: 0,
                 holeSegments: 20,
@@ -34,81 +84,43 @@
                 innerThreadHeightSeg: 1
             },
             bolt: {
-                radialSegments: 24,
-                latheSegments: 24,
-                threadPitch: 0.092,
-                threadTexWidth: 256,
-                threadTexHeight: 512,
-                capSegments: 24,
-                rimSegments: 24,
-                baseSegments: 24,
-                flangeSegments: 24,
-                hitboxSegments: 8,
-                ringSegments: 24
-            },
-            fx: {
-                trailPoolSize: 48,
-                confettiCount: 60,
-                spiralStars: 14,
-                spiralGlow: false
-            },
-            env: { bgWidth: 1024, bgHeight: 576, bokehCount: 20, tableSize: 512 },
-            texCacheMax: 2,
-            parallax: false
-        }),
-
-        MID: Object.freeze({
-            tier: 'MID',
-            antialias: true,
-            precision: 'highp',
-            maxPixelRatio: 2,
-            shadows: { enabled: true, mapSize: 1024, soft: false },
-            castShadowMode: 'structural',
-            nut: {
-                materialClass: 'standard',   // rich glossy enamel via PMREM IBL at 2.5x faster mobile GPU cost
-                sharedMaterials: true,
-                clearcoat: 0,
-                transmission: 0,
-                holeSegments: 28,
-                extrudeSteps: 1,
-                bevelSegments: 3,
-                innerThreadRadialSeg: 20,
-                innerThreadHeightSeg: 1
-            },
-            bolt: {
-                radialSegments: 32,
-                latheSegments: 32,
+                radialSegments: 28,
+                latheSegments: 28,
                 threadPitch: 0.088,
                 threadTexWidth: 512,
                 threadTexHeight: 1024,
-                capSegments: 32,
-                rimSegments: 32,
-                baseSegments: 32,
-                flangeSegments: 32,
+                capSegments: 28,
+                rimSegments: 28,
+                baseSegments: 28,
+                flangeSegments: 28,
                 hitboxSegments: 10,
-                ringSegments: 32
+                ringSegments: 28
             },
             fx: {
-                trailPoolSize: 80,
-                confettiCount: 90,
-                spiralStars: 20,
-                spiralGlow: true
+                trailPoolSize: 64,
+                confettiCount: 72,
+                spiralStars: 18,
+                spiralGlow: true,
+                trailStride: 2
             },
-            env: { bgWidth: 1536, bgHeight: 864, bokehCount: 32, tableSize: 768 },
-            texCacheMax: 4,
+            env: { bgWidth: 1024, bgHeight: 576, bokehCount: 24, tableSize: 512 },
+            texCacheMax: 3,
             parallax: false
         }),
 
         HIGH: Object.freeze({
             tier: 'HIGH',
+            renderMode: 'pbr',
             antialias: true,
             precision: 'highp',
             maxPixelRatio: 2,
+            minPixelRatio: 1.5,
             shadows: { enabled: true, mapSize: 2048, soft: true },
             castShadowMode: 'all',
             nut: {
                 materialClass: 'physical',
                 sharedMaterials: true,
+                includeInnerThread: true,
                 clearcoat: 0.75,
                 transmission: 0,
                 holeSegments: 36,
@@ -134,13 +146,21 @@
                 trailPoolSize: 120,
                 confettiCount: 140,
                 spiralStars: 28,
-                spiralGlow: true
+                spiralGlow: true,
+                trailStride: 1
             },
             env: { bgWidth: 2048, bgHeight: 1152, bokehCount: 48, tableSize: 1024 },
             texCacheMax: 4,
             parallax: true
         })
     };
+
+    const WEAK_MOBILE_GPU_RE = /Adreno\s*\(TM\)\s*(3|4|5\d\d|610|612)|Mali-(4|T|G3|G51|G52|G57|G68)|PowerVR|Apple A(8|9|10|11)\b|SwiftShader/i;
+
+    function isWeakMobileGPU(rendererString) {
+        if (!rendererString || typeof rendererString !== 'string') return false;
+        return WEAK_MOBILE_GPU_RE.test(rendererString);
+    }
 
     function detectTier() {
         // No browser APIs (e.g. Node test run) → assume desktop-class
@@ -183,6 +203,7 @@
         tierName: detectTier(),
         params: null,
         tiers: TIERS, // all tier definitions (e.g. for WebGL-failure LOW retry)
+        isWeakMobileGPU,
 
         get tier() { return this.tierName; },
 

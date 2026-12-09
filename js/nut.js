@@ -1,34 +1,36 @@
 // Ultra-High Resolution 3D Nut Factory with Minakari Enamel & Mystery Seals
-// Uses shared base & inner-thread geometries, linear-calibrated sRGB jewel colors,
-// and IBL-backed materials for rich Persian enamel visuals at 60 FPS on mobile.
+// Supports ultra-fast studio MatCap enamel shading on mobile tiers (LOW/MID)
+// and full Physical clearcoat + arabesque filigree PBR on desktop (HIGH).
 
 class NutFactory {
-    constructor(qualityParams) {
+    constructor(qualityParams, matcaps = null) {
         this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
+            renderMode: 'pbr',
             castShadowMode: 'all',
             nut: {
-                materialClass: 'physical', sharedMaterials: true, clearcoat: 0.75,
-                transmission: 0, holeSegments: 36, extrudeSteps: 1, bevelSegments: 4,
-                innerThreadRadialSeg: 24, innerThreadHeightSeg: 1
+                materialClass: 'physical', sharedMaterials: true, includeInnerThread: true,
+                clearcoat: 0.75, transmission: 0, holeSegments: 36, extrudeSteps: 1,
+                bevelSegments: 4, innerThreadRadialSeg: 24, innerThreadHeightSeg: 1
             }
         });
+        this.matcaps = matcaps || null;
         this.baseGeometry = this.createNutGeometry();
-        this.innerThreadGeometry = this.createInnerThreadGeometry();
 
         const q = this.quality.nut;
-        // Only generate expensive 1024² filigree bump texture on physical/HIGH tier
-        this.arabesqueTexture = q.materialClass === 'physical' ? this.generatePersianArabesqueTexture() : null;
-        this.mysteryTexture = this.generateMysterySealTexture();
-        this.materials = {};
-        this.initMaterials();
-
-        // Shared inner-thread brass/gold material (calibrated sRGB -> linear for true rich gold)
-        this.innerThreadMaterial = new THREE.MeshStandardMaterial({
+        const useInnerThread = q.includeInnerThread !== false;
+        this.innerThreadGeometry = useInnerThread ? this.createInnerThreadGeometry() : null;
+        this.innerThreadMaterial = useInnerThread ? new THREE.MeshStandardMaterial({
             color: new THREE.Color(0xd8a840).convertSRGBToLinear(),
             metalness: 0.85,
             roughness: 0.24,
             envMapIntensity: 1.2
-        });
+        }) : null;
+
+        // Only generate expensive filigree bump texture on physical/HIGH tier
+        this.arabesqueTexture = q.materialClass === 'physical' ? this.generatePersianArabesqueTexture() : null;
+        this.mysteryTexture = this.generateMysterySealTexture();
+        this.materials = {};
+        this.initMaterials();
     }
 
     createNutGeometry() {
@@ -156,12 +158,31 @@ class NutFactory {
 
     initMaterials() {
         const q = this.quality.nut;
+        const useMatcap = Boolean(q.materialClass === 'matcap' && this.matcaps && this.matcaps.enamel);
+
+        if (useMatcap) {
+            for (const [key, colorData] of Object.entries(window.NUT_COLORS)) {
+                const jewelColor = new THREE.Color(colorData.hex).convertSRGBToLinear();
+                jewelColor.multiplyScalar(1.15);
+                this.materials[key] = new THREE.MeshMatcapMaterial({
+                    color: jewelColor,
+                    matcap: this.matcaps.enamel
+                });
+            }
+
+            this.mysteryMaterial = new THREE.MeshMatcapMaterial({
+                color: new THREE.Color(0x525d68).convertSRGBToLinear(),
+                matcap: this.matcaps.brass || this.matcaps.enamel,
+                bumpMap: this.mysteryTexture,
+                bumpScale: 0.015
+            });
+            return;
+        }
+
         const isPhysical = q.materialClass === 'physical';
         const MaterialClass = isPhysical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
 
         for (const [key, colorData] of Object.entries(window.NUT_COLORS)) {
-            // Convert sRGB hex to linear space so Three.js r128 sRGBEncoding renders
-            // rich, deep jewel-toned Minakari glaze instead of washed-out pastel.
             const jewelColor = new THREE.Color(colorData.hex).convertSRGBToLinear();
             const opts = {
                 color: jewelColor,
@@ -181,7 +202,6 @@ class NutFactory {
             this.materials[key] = new MaterialClass(opts);
         }
 
-        // Mystery / Talisman Seal Material (respects tier materialClass!)
         const mysteryOpts = {
             color: new THREE.Color(0x1e272e).convertSRGBToLinear(),
             emissive: new THREE.Color(0xd4af37).convertSRGBToLinear(),
@@ -200,6 +220,7 @@ class NutFactory {
 
     createNut(colorKey, isMystery = false) {
         const q = this.quality.nut;
+        const receiveShadow = this.quality.renderMode === 'pbr';
         let material;
         if (isMystery) {
             material = q.sharedMaterials ? this.mysteryMaterial : this.mysteryMaterial.clone();
@@ -209,7 +230,7 @@ class NutFactory {
         }
         const mesh = new THREE.Mesh(this.baseGeometry, material);
         mesh.castShadow = this.quality.castShadowMode !== 'none';
-        mesh.receiveShadow = true;
+        mesh.receiveShadow = receiveShadow;
         mesh.userData = {
             colorKey: colorKey,
             realColorKey: colorKey,
@@ -220,14 +241,16 @@ class NutFactory {
             currentBolt: undefined
         };
 
-        // Shared inner golden thread ring (zero per-nut geometry allocation)
-        const innerThread = new THREE.Mesh(this.innerThreadGeometry, this.innerThreadMaterial);
-        innerThread.userData = {
-            isNutChild: true,
-            boltIndex: undefined,
-            currentBolt: undefined
-        };
-        mesh.add(innerThread);
+        // Inner golden thread ring (desktop HIGH tier only — hidden on mobile inside bolts)
+        if (this.innerThreadGeometry && this.innerThreadMaterial) {
+            const innerThread = new THREE.Mesh(this.innerThreadGeometry, this.innerThreadMaterial);
+            innerThread.userData = {
+                isNutChild: true,
+                boltIndex: undefined,
+                currentBolt: undefined
+            };
+            mesh.add(innerThread);
+        }
 
         return mesh;
     }
@@ -239,7 +262,6 @@ class NutFactory {
         const realColor = mesh.userData.realColorKey;
         const targetMat = this.materials[realColor] || this.materials.TURQUOISE;
 
-        // Reuse shared material when sharedMaterials is enabled (prevents GPU leak)
         if (!mesh.userData.isSharedMaterial && mesh.material && mesh.material !== this.mysteryMaterial) {
             mesh.material.dispose();
         }

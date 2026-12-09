@@ -4,11 +4,13 @@
 
 class GameScene {
     constructor(canvasContainer, qualityParams) {
-        // Quality tier parameters (defaults to DeviceProfile static detection)
+        // 1. Render Mode & Quality Parameters (MatCap fast path for mobile, PBR for desktop)
         this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
-            antialias: true, precision: 'highp', maxPixelRatio: 2,
+            renderMode: 'pbr',
+            antialias: true, precision: 'highp', maxPixelRatio: 2, minPixelRatio: 1.5,
             shadows: { enabled: true, mapSize: 2048, soft: true }, castShadowMode: 'all',
             env: { bgWidth: 2048, bgHeight: 1152, bokehCount: 48, tableSize: 1024 },
+            fx: { trailPoolSize: 120, confettiCount: 140, spiralStars: 28, spiralGlow: true, trailStride: 1 },
             texCacheMax: 4, parallax: true
         });
 
@@ -23,17 +25,41 @@ class GameScene {
         this.camera.position.set(0, 3.2, 7.8);
         this.camera.lookAt(0, 1.4, 0);
 
+        // Opaque WebGL swapchain (alpha: false, stencil: false) enables Chrome Android's
+        // hardware overlay compositor path instead of per-frame full-screen alpha blending.
         this.renderer = new THREE.WebGLRenderer({
             antialias: this.quality.antialias,
-            alpha: true,
+            alpha: false,
+            depth: true,
+            stencil: false,
+            preserveDrawingBuffer: false,
             powerPreference: 'high-performance',
             precision: this.quality.precision
         });
         this.renderer.setSize(this.width, this.height);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio));
+
+        // Inspect GPU renderer string so known entry/mid-low mobile GPUs (e.g. Adreno 610
+        // on Redmi Note 12, Mali-G52/G57) start directly at a crisp, smooth pixelRatio.
+        let gpuRenderer = '';
+        try {
+            const gl = this.renderer.getContext();
+            const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+            if (ext) gpuRenderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+        } catch (e) { /* extension blocked */ }
+        const isWeakGPU = Boolean(
+            window.DeviceProfile &&
+            typeof window.DeviceProfile.isWeakMobileGPU === 'function' &&
+            window.DeviceProfile.isWeakMobileGPU(gpuRenderer)
+        );
+        const initialMaxDpr = (this.quality.renderMode === 'matcap' && isWeakGPU)
+            ? Math.min(this.quality.maxPixelRatio, 1.35)
+            : this.quality.maxPixelRatio;
+        this._currentPixelRatio = Math.min(window.devicePixelRatio || 1, initialMaxDpr);
+        this.renderer.setPixelRatio(this._currentPixelRatio);
+
         this.renderer.shadowMap.enabled = this.quality.shadows.enabled;
         this.renderer.shadowMap.autoUpdate = false;
-        this.renderer.shadowMap.needsUpdate = true;
+        this.renderer.shadowMap.needsUpdate = this.quality.shadows.enabled;
         this.renderer.shadowMap.type = this.quality.shadows.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.05;
@@ -50,10 +76,15 @@ class GameScene {
         this.targetCamX = 0;
         this.targetCamY = 2.6;
 
-        // Render & shadow scheduling flags (zero-waste idle GPU pacing)
+        // Render, adaptive DPR guard & shadow scheduling flags
         this._needsRender = true;
-        this._needsShadowUpdate = true;
+        this._needsShadowUpdate = Boolean(this.quality.shadows.enabled);
         this._lastRenderTime = 0;
+        this._lastAnimTick = 0;
+        this._perfSamples = [];
+        this._perfStepDowns = 0;
+        this._prevAnimNow = 0;
+        this._hitboxes = [];
         this._isCoarsePointer = Boolean(window.DeviceProfile && window.DeviceProfile.isCoarsePointer);
 
         // Theme texture cache: regenerate once per theme, not on every level load
@@ -66,9 +97,16 @@ class GameScene {
         this.parallaxEnabled = this.quality.parallax &&
             ((typeof window.matchMedia !== 'function') || window.matchMedia('(pointer: fine)').matches);
 
-        this.setupStudioEnvironment();
-        this.boltFactory = new BoltFactory(this.quality, this.maxAnisotropy);
-        this.nutFactory = new NutFactory(this.quality);
+        this.matcaps = null;
+        if (this.quality.renderMode === 'matcap') {
+            this.matcaps = this.createStudioMatcaps();
+        } else {
+            this.setupStudioEnvironment();
+            this.setupLighting();
+        }
+
+        this.boltFactory = new BoltFactory(this.quality, this.maxAnisotropy, this.matcaps);
+        this.nutFactory = new NutFactory(this.quality, this.matcaps);
         this.fx = new FXManager(this.scene, this.quality);
 
         // 3D Scene View Entities
@@ -77,7 +115,6 @@ class GameScene {
         this.onBoltClick = null;
         this.onEmptySpaceClick = null;
 
-        this.setupLighting();
         this.setupEnvironment();
         this.setupEventListeners();
 
@@ -90,7 +127,9 @@ class GameScene {
             if (document.hidden) {
                 cancelAnimationFrame(this._rafId);
             } else {
-                this.clock.getDelta(); // flush stale time accumulated while hidden
+                this.clock.getDelta();
+                this._lastAnimTick = 0;
+                this._prevAnimNow = 0;
                 this.markDirty(false);
                 this._rafId = requestAnimationFrame(this.animate);
             }
@@ -99,9 +138,106 @@ class GameScene {
 
     markDirty(updateShadows = false) {
         this._needsRender = true;
-        if (updateShadows) {
+        if (updateShadows && this.quality.shadows.enabled) {
             this._needsShadowUpdate = true;
         }
+    }
+
+    /**
+     * Generates lightweight 256×256 procedural Studio MatCap sphere textures ('steel',
+     * 'brass', 'enamel') for mobile tiers. Eliminates PMREMGenerator and dynamic PBR lights
+     * while delivering crisp metallic chrome threads, antique brass rosettes, and glossy enamel.
+     */
+    createStudioMatcaps() {
+        const size = 256;
+        const half = (size - 1) * 0.5;
+
+        const norm = (x, y, z) => {
+            const len = Math.sqrt(x * x + y * y + z * z) || 1;
+            return [x / len, y / len, z / len];
+        };
+        const L1 = norm(0.32, 0.58, 0.75); // main studio key softbox
+        const L2 = norm(0.75, 0.25, 0.60); // warm right lantern rim
+        const L3 = norm(-0.78, 0.28, 0.55); // cool left reflector fill
+
+        const makeMatcapTex = (shaderFn) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const img = ctx.createImageData(size, size);
+            const data = img.data;
+
+            for (let py = 0; py < size; py++) {
+                const rawNy = 1 - (py / half);
+                for (let px = 0; px < size; px++) {
+                    const rawNx = (px / half) - 1;
+                    let nx = rawNx;
+                    let ny = rawNy;
+                    const r2 = nx * nx + ny * ny;
+                    if (r2 > 1.0) {
+                        const invR = 1.0 / Math.sqrt(r2);
+                        nx *= invR;
+                        ny *= invR;
+                    }
+                    const nz = Math.sqrt(Math.max(0, 1.0 - Math.min(1.0, r2)));
+                    const [r, g, b] = shaderFn(nx, ny, nz);
+                    const idx = (py * size + px) * 4;
+                    data[idx]     = Math.max(0, Math.min(255, Math.round(r * 255)));
+                    data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+                    data[idx + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+                    data[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(canvas);
+            if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+            tex.generateMipmaps = false;
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            return tex;
+        };
+
+        const steel = makeMatcapTex((nx, ny, nz) => {
+            const ndl1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]);
+            const ndl2 = Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]);
+            const ndl3 = Math.max(0, nx * L3[0] + ny * L3[1] + nz * L3[2]);
+            const band = 0.56 + 0.26 * ny + 0.14 * Math.sin(ny * Math.PI);
+            const spec1 = Math.pow(ndl1, 22) * 0.65;
+            const spec2 = Math.pow(ndl2, 10) * 0.22;
+            const fill3 = Math.pow(ndl3, 8) * 0.18;
+            const rim = Math.pow(1 - nz, 2.6) * 0.28;
+            return [
+                band + spec1 + spec2 * 1.05 + fill3 * 0.80 + rim * 0.85,
+                band * 1.01 + spec1 + spec2 * 0.95 + fill3 * 0.96 + rim * 0.95,
+                band * 1.04 + spec1 + spec2 * 0.75 + fill3 * 1.08 + rim * 1.08
+            ];
+        });
+
+        const brass = makeMatcapTex((nx, ny, nz) => {
+            const ndl1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]);
+            const ndl2 = Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]);
+            const envTone = 0.52 + 0.48 * ndl1 + 0.12 * ny;
+            const spec1 = Math.pow(ndl1, 24) * 0.65;
+            const spec2 = Math.pow(ndl2, 10) * 0.22;
+            const rim = Math.pow(1 - nz, 2.6) * 0.25;
+            return [
+                0.78 * envTone + spec1 * 1.00 + spec2 * 1.00 + rim * 0.85,
+                0.56 * envTone + spec1 * 0.90 + spec2 * 0.82 + rim * 0.65,
+                0.22 * envTone + spec1 * 0.62 + spec2 * 0.45 + rim * 0.28
+            ];
+        });
+
+        const enamel = makeMatcapTex((nx, ny, nz) => {
+            const ndl1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]);
+            const diff = 0.62 + 0.36 * ndl1 + 0.10 * Math.max(0, ny);
+            const spec = Math.pow(ndl1, 28) * 0.42;
+            const rim = Math.pow(1 - nz, 3.0) * 0.18;
+            const lum = Math.min(1.0, diff + spec + rim);
+            return [lum, lum, lum];
+        });
+
+        return { steel, brass, enamel };
     }
 
     /**
@@ -571,6 +707,16 @@ class GameScene {
             ctx.fill();
         });
 
+        // Baked soft studio spotlight vignette (keeps unlit MeshBasicMaterial lush on mobile!)
+        if (this.quality.renderMode === 'matcap') {
+            const spotGrad = ctx.createRadialGradient(512, 480, 90, 512, 512, 620);
+            spotGrad.addColorStop(0, 'rgba(255, 240, 220, 0.16)');
+            spotGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.0)');
+            spotGrad.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+            ctx.fillStyle = spotGrad;
+            ctx.fillRect(0, 0, 1024, 1024);
+        }
+
         const texture = new THREE.CanvasTexture(tableCanvas);
         if (THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
         texture.wrapS = THREE.RepeatWrapping;
@@ -667,16 +813,22 @@ class GameScene {
 
     setupEnvironment() {
         const tableTexture = this.generateTableTexture('TURQUOISE');
-        const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, 48);
-        const tableMat = new THREE.MeshStandardMaterial({
-            map: tableTexture,
-            roughness: 0.88, // Deep matte royal velvet — prevents studio envMap glare washout!
-            metalness: 0.04,
-            envMapIntensity: 0.22
-        });
+        const isMatcap = this.quality.renderMode === 'matcap';
+        const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, isMatcap ? 24 : 48);
+        const tableMat = isMatcap
+            ? new THREE.MeshBasicMaterial({
+                map: tableTexture,
+                color: new THREE.Color(1.32, 1.32, 1.32)
+            })
+            : new THREE.MeshStandardMaterial({
+                map: tableTexture,
+                roughness: 0.88, // Deep matte royal velvet — prevents studio envMap glare washout!
+                metalness: 0.04,
+                envMapIntensity: 0.22
+            });
         this.tableMesh = new THREE.Mesh(tableGeom, tableMat);
         this.tableMesh.position.set(0, -0.4, 0);
-        this.tableMesh.receiveShadow = true;
+        this.tableMesh.receiveShadow = !isMatcap;
         this.scene.add(this.tableMesh);
 
         // Atmospheric Persian Palace Fog to blend distant horizons seamlessly
@@ -746,10 +898,8 @@ class GameScene {
         this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
         this.raycaster.setFromCamera(this.mouse, this.camera);
-        // Raycast only against bolt hitboxes (explicit list) instead of the whole
-        // scene graph — avoids intersecting FX meshes, spirals, confetti and particles.
-        const hitboxes = this.boltMeshes.map(b => b.group.userData.hitMesh).filter(Boolean);
-        const intersects = this.raycaster.intersectObjects(hitboxes, false);
+        // Raycast only against cached bolt hitboxes (zero per-tap array allocation)
+        const intersects = this.raycaster.intersectObjects(this._hitboxes, false);
 
         for (let hit of intersects) {
             let obj = hit.object;
@@ -829,6 +979,7 @@ class GameScene {
             });
         });
 
+        this._hitboxes = this.boltMeshes.map(b => b.group.userData.hitMesh).filter(Boolean);
         this.updateCameraFraming(boltCount);
         this.onWindowResize();
         this.markDirty(true);
@@ -864,6 +1015,7 @@ class GameScene {
             targetRingMesh: newGroup.userData.targetRingMesh
         });
 
+        this._hitboxes = this.boltMeshes.map(b => b.group.userData.hitMesh).filter(Boolean);
         this.updateCameraFraming(totalBolts);
         this.markDirty(true);
     }
@@ -1097,6 +1249,7 @@ class GameScene {
                 duration: 0.42,
                 type: 'arcMove',
                 colorHex: colorHex,
+                trailTick: idx,
                 onComplete: () => {
                     mesh.userData.inFlight = false;
                     mesh.position.set(targetBolt.posX, targetY, 0);
@@ -1180,7 +1333,9 @@ class GameScene {
 
             if (anim.type === 'linear') {
                 const t = Math.min(1, anim.progress);
-                const ease = t * (2 - t);
+                // Crisp cubic ease-out for responsive, snappy nut lift & drop
+                const inv = 1 - t;
+                const ease = 1 - inv * inv * inv;
                 anim.mesh.position.lerpVectors(anim.startPos, anim.targetPos, ease);
                 anim.mesh.rotation.y += delta * 6;
             } else if (anim.type === 'arcMove') {
@@ -1195,7 +1350,11 @@ class GameScene {
                     anim.mesh.rotation.y += delta * 12;
                     anim.mesh.rotation.z = (anim.endX - anim.startX) * 0.15 * Math.sin(subT * Math.PI);
 
-                    this.fx.spawnTrailParticle(anim.mesh.position, anim.colorHex);
+                    const stride = (this.quality.fx && this.quality.fx.trailStride) || 1;
+                    anim.trailTick = ((anim.trailTick || 0) + 1);
+                    if (anim.trailTick % stride === 0) {
+                        this.fx.spawnTrailParticle(anim.mesh.position, anim.colorHex);
+                    }
                 } else {
                     const subT = (t - 0.6) / 0.4;
                     const easeY = subT * subT;
@@ -1237,8 +1396,6 @@ class GameScene {
 
     animate(now = performance.now()) {
         this._rafId = requestAnimationFrame(this.animate);
-        // Clamp delta: THREE r128 Clock.getDelta() is unclamped (huge jump after tab resume)
-        const delta = Math.min(this.clock.getDelta(), 0.05);
 
         const hasAnimations = this.activeAnimations.length > 0 || Boolean(this.wobble);
         const hasFastFX = this.fx ? this.fx.hasActiveFastFX() : false;
@@ -1249,24 +1406,55 @@ class GameScene {
             const dx = this.targetCamX - this.camera.position.x;
             const dy = this.targetCamY - this.camera.position.y;
             if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
-                this.camera.position.x += dx * 0.05;
-                this.camera.position.y += dy * 0.05;
-                this.camera.lookAt(0, 1.10, 0);
                 cameraMoving = true;
             }
-        }
-
-        if (hasAnimations) {
-            this.updateAnimations(delta);
-            this._needsRender = true;
-            this._needsShadowUpdate = true;
         }
 
         // Idle mobile GPU pacing: skip identical frames when completely static,
         // and pace idle spiral-only frames cleanly (~30fps) on touch devices.
         if (!hasAnimations && !hasFastFX && !cameraMoving && !this._needsRender) {
-            if (!hasSpirals) return;
+            this._prevAnimNow = 0;
+            if (!hasSpirals) {
+                this._lastAnimTick = now;
+                return;
+            }
             if (this._isCoarsePointer && (now - this._lastRenderTime) < 32) return;
+        }
+
+        const delta = this._lastAnimTick ? Math.min((now - this._lastAnimTick) / 1000, 0.05) : 0.016;
+        this._lastAnimTick = now;
+
+        if (cameraMoving) {
+            this.camera.position.x += (this.targetCamX - this.camera.position.x) * 0.05;
+            this.camera.position.y += (this.targetCamY - this.camera.position.y) * 0.05;
+            this.camera.lookAt(0, 1.10, 0);
+        }
+
+        if (hasAnimations) {
+            // Adaptive DPR Guard: if sustained mid-animation frame times exceed 23ms (< 43 FPS),
+            // step down pixelRatio smoothly to restore locked 60 FPS on slow mobile GPUs.
+            if (this._prevAnimNow) {
+                const dtMs = now - this._prevAnimNow;
+                if (dtMs > 4 && dtMs < 120) {
+                    this._perfSamples.push(dtMs);
+                    if (this._perfSamples.length >= 18) {
+                        const avgMs = this._perfSamples.reduce((a, b) => a + b, 0) / this._perfSamples.length;
+                        const minDpr = this.quality.minPixelRatio || 1.0;
+                        if (avgMs > 23 && this._perfStepDowns < 3 && this._currentPixelRatio > minDpr) {
+                            this._currentPixelRatio = Math.max(minDpr, +(this._currentPixelRatio - 0.2).toFixed(2));
+                            this.renderer.setPixelRatio(this._currentPixelRatio);
+                            this._perfStepDowns++;
+                        }
+                        this._perfSamples.length = 0;
+                    }
+                }
+            }
+            this._prevAnimNow = now;
+            this.updateAnimations(delta);
+            this._needsRender = true;
+            if (this.quality.shadows.enabled) this._needsShadowUpdate = true;
+        } else {
+            this._prevAnimNow = 0;
         }
 
         if (this.fx && (hasFastFX || hasSpirals)) {

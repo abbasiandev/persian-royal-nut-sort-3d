@@ -312,7 +312,7 @@ class FXManager {
 
     // Per-frame update loop
     update(delta) {
-        // 1. Animate completed spirals
+        // 1. Animate completed spirals (100% GPU matrix transform — zero CPU vertex buffer upload!)
         if (this.activeSpirals.size > 0) {
             const now = performance.now();
             const pulse = 0.7 + 0.3 * Math.sin(now * 0.005);
@@ -322,13 +322,8 @@ class FXManager {
                 if (item.glowMesh) {
                     item.glowMesh.material.opacity = pulse * 0.45;
                 }
-
-                const positions = item.starsMesh.geometry.attributes.position.array;
-                for (let i = 1; i < positions.length; i += 3) {
-                    positions[i] += delta * 0.3;
-                    if (positions[i] > 2.8) positions[i] = 0.4;
-                }
-                item.starsMesh.geometry.attributes.position.needsUpdate = true;
+                item.starsMesh.rotation.y -= item.rotSpeed * 0.65 * delta;
+                item.starsMesh.position.y = Math.sin(now * 0.0025 + item.birthTime) * 0.12;
             });
         }
 
