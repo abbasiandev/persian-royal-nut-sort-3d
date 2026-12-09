@@ -32,6 +32,7 @@
                 status: GameStatus.UNINITIALIZED,
                 sequenceToken: 1,
                 undoStack: [],
+                usedUndo: false,
                 extraBoltsAdded: 0,
                 activeHint: null,
                 isDeadlock: false,
@@ -99,6 +100,7 @@
                 status: this._state.status,
                 sequenceToken: this._state.sequenceToken,
                 undoCount: this._state.undoStack.length,
+                usedUndo: Boolean(this._state.usedUndo),
                 extraBoltsAdded: this._state.extraBoltsAdded,
                 activeHint: this._state.activeHint ? { ...this._state.activeHint } : null,
                 isDeadlock: this._state.isDeadlock,
@@ -162,6 +164,7 @@
             this._state.minMovesTarget = minMoves || 8;
             this._state.movesCount = 0;
             this._state.undoStack = [];
+            this._state.usedUndo = false;
             this._state.extraBoltsAdded = 0;
             this._state.selectedBoltIndex = null;
             this._state.selectedBatch = null;
@@ -241,6 +244,7 @@
 
         popUndoMove() {
             if (this._state.undoStack.length === 0) return null;
+            this._state.usedUndo = true;
             return this._state.undoStack.pop();
         }
 

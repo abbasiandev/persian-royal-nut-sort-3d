@@ -12,30 +12,33 @@
     'use strict';
 
     // Concrete parameter values per quality tier.
-    // HIGH = today's desktop visuals (pixelRatio and shadow map capped at
-    // more reasonable 2 / 2048² — visually indistinguishable, far cheaper).
+    // All tiers use highp precision + IBL-backed MeshStandardMaterial bolts so
+    // metallic threads stay crisp, smooth, and moiré-free on every phone screen.
     const TIERS = {
         LOW: Object.freeze({
             tier: 'LOW',
             antialias: false,
-            precision: 'mediump',
+            precision: 'highp',
             maxPixelRatio: 1.5,
-            shadows: { enabled: false, mapSize: 1024, soft: false },
+            shadows: { enabled: false, mapSize: 512, soft: false },
             castShadowMode: 'none', // 'none' | 'structural' | 'all'
             nut: {
-                materialClass: 'standard',   // no clearcoat/transmission/bump pipeline
+                materialClass: 'standard',   // fast single-lobe PBR with IBL
                 sharedMaterials: true,       // one material per color, no per-nut clone
                 clearcoat: 0,
                 transmission: 0,
-                holeSegments: 24,
+                holeSegments: 20,
                 extrudeSteps: 1,
                 bevelSegments: 2,
-                innerThreadRadialSeg: 12,
+                innerThreadRadialSeg: 16,
                 innerThreadHeightSeg: 1
             },
             bolt: {
+                radialSegments: 24,
                 latheSegments: 24,
-                threadPitch: 0.144,
+                threadPitch: 0.092,
+                threadTexWidth: 256,
+                threadTexHeight: 512,
                 capSegments: 24,
                 rimSegments: 24,
                 baseSegments: 24,
@@ -44,9 +47,9 @@
                 ringSegments: 24
             },
             fx: {
-                trailPoolSize: 40,
+                trailPoolSize: 48,
                 confettiCount: 60,
-                spiralStars: 12,
+                spiralStars: 14,
                 spiralGlow: false
             },
             env: { bgWidth: 1024, bgHeight: 576, bokehCount: 20, tableSize: 512 },
@@ -62,29 +65,32 @@
             shadows: { enabled: true, mapSize: 1024, soft: false },
             castShadowMode: 'structural',
             nut: {
-                materialClass: 'physical',
+                materialClass: 'standard',   // rich glossy enamel via PMREM IBL at 2.5x faster mobile GPU cost
                 sharedMaterials: true,
-                clearcoat: 0.6,
+                clearcoat: 0,
                 transmission: 0,
-                holeSegments: 32,
-                extrudeSteps: 2,
+                holeSegments: 28,
+                extrudeSteps: 1,
                 bevelSegments: 3,
                 innerThreadRadialSeg: 20,
-                innerThreadHeightSeg: 4
+                innerThreadHeightSeg: 1
             },
             bolt: {
-                latheSegments: 40,
-                threadPitch: 0.096,
+                radialSegments: 32,
+                latheSegments: 32,
+                threadPitch: 0.088,
+                threadTexWidth: 512,
+                threadTexHeight: 1024,
                 capSegments: 32,
                 rimSegments: 32,
-                baseSegments: 36,
+                baseSegments: 32,
                 flangeSegments: 32,
-                hitboxSegments: 12,
+                hitboxSegments: 10,
                 ringSegments: 32
             },
             fx: {
                 trailPoolSize: 80,
-                confettiCount: 100,
+                confettiCount: 90,
                 spiralStars: 20,
                 spiralGlow: true
             },
@@ -102,29 +108,32 @@
             castShadowMode: 'all',
             nut: {
                 materialClass: 'physical',
-                sharedMaterials: false,
-                clearcoat: 1.0,
-                transmission: 0.02,
-                holeSegments: 48,
-                extrudeSteps: 2,
-                bevelSegments: 5,
-                innerThreadRadialSeg: 32,
-                innerThreadHeightSeg: 8
+                sharedMaterials: true,
+                clearcoat: 0.75,
+                transmission: 0,
+                holeSegments: 36,
+                extrudeSteps: 1,
+                bevelSegments: 4,
+                innerThreadRadialSeg: 24,
+                innerThreadHeightSeg: 1
             },
             bolt: {
-                latheSegments: 64,
-                threadPitch: 0.072,
-                capSegments: 48,
-                rimSegments: 48,
-                baseSegments: 48,
-                flangeSegments: 40,
-                hitboxSegments: 16,
+                radialSegments: 40,
+                latheSegments: 40,
+                threadPitch: 0.084,
+                threadTexWidth: 512,
+                threadTexHeight: 1024,
+                capSegments: 40,
+                rimSegments: 40,
+                baseSegments: 40,
+                flangeSegments: 36,
+                hitboxSegments: 12,
                 ringSegments: 36
             },
             fx: {
                 trailPoolSize: 120,
-                confettiCount: 150,
-                spiralStars: 30,
+                confettiCount: 140,
+                spiralStars: 28,
                 spiralGlow: true
             },
             env: { bgWidth: 2048, bgHeight: 1152, bokehCount: 48, tableSize: 1024 },
@@ -156,15 +165,17 @@
 
         const mobileUA = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '');
         const cores = navigator.hardwareConcurrency || 4;
-        const mem = navigator.deviceMemory || 4; // GB (Chrome-only; Safari undefined → 4)
+        const hasMem = typeof navigator.deviceMemory === 'number';
+        const mem = hasMem ? navigator.deviceMemory : 4; // Safari omits deviceMemory
 
         // Desktop default
         if (!coarse && !mobileUA && cores >= 4) return 'HIGH';
 
-        // DPR describes display density, not GPU power. Do not demote Retina devices.
-        if ((coarse || mobileUA) && (cores <= 4 || mem <= 3)) return 'LOW';
+        // Only demote genuinely constrained phones (≤2 cores or explicitly ≤3 GB RAM).
+        // Avoid demoting iOS Safari devices where hardwareConcurrency is privacy-capped at 4.
+        if ((coarse || mobileUA) && (cores <= 2 || (hasMem && mem <= 3))) return 'LOW';
 
-        // Modern phones (coarse pointer, ≥6 cores, ≥4 GB)
+        // Modern phones (iPhone, modern Android)
         return 'MID';
     }
 

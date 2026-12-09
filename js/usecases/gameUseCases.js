@@ -208,10 +208,11 @@
                     // Single haptic pulse per normal move batch (not per nut)
                     if (!isWon) this.feedback.triggerLand();
 
-                    // Re-evaluate visuals and audio without stacking haptics on victory.
+                    // Re-evaluate visuals and audio without stacking haptics or clashing
+                    // bolt-complete chimes on top of the victory fanfare.
                     this.checkSourceMysteryReveal(sourceBoltIndex, !isWon);
-                    this.checkBoltCompletionStatus(sourceBoltIndex, true, !isWon);
-                    this.checkBoltCompletionStatus(targetBoltIndex, true, !isWon);
+                    this.checkBoltCompletionStatus(sourceBoltIndex, !isWon, !isWon);
+                    this.checkBoltCompletionStatus(targetBoltIndex, !isWon, !isWon);
 
                     if (isWon) {
                         this.handleVictory();
@@ -365,6 +366,9 @@
         loadLevel(levelIndex, customLevelData = null) {
             this.view3d.clearAllAnimations();
             this.viewHUD.clearAllTimers();
+            if (this.audio && typeof this.audio.stopAll === 'function') {
+                this.audio.stopAll();
+            }
 
             // Fetch level via Level Repository abstraction (DIP compliant!)
             const levelData = customLevelData || this.levelRepo.getLevel(levelIndex);
@@ -409,26 +413,38 @@
 
         handleVictory() {
             const snapshot = this.store.getSnapshot();
+            // Idempotency guard: never re-run victory audio, FX, or modal twice for the same win
+            if (snapshot.status === this.Status.WON) return;
+
             const stars = this.rules.calculateStars(snapshot.movesCount, snapshot.minMovesTarget);
             const coinsEarned = stars * this.config.ECONOMY.COINS_PER_STAR;
+
+            // Transition state first so any re-entrant call exits immediately
+            this.store.setWon(stars, coinsEarned);
 
             this.audio.playWin();
             // Level completion is intentionally haptic-free on mobile web.
             this.view3d.spawnVictoryFX();
 
-            this.store.setWon(stars, coinsEarned);
-
             const nextLevel = snapshot.levelId + 1;
             this.storage.saveLastLevelPlayed(nextLevel);
 
-            this.evaluateAndAwardTrophies(snapshot.levelId, stars, snapshot.undoCount === 0);
+            try {
+                this.evaluateAndAwardTrophies(snapshot.levelId, stars, !snapshot.usedUndo);
+            } catch (err) {
+                console.warn('[GameUseCases] Trophy evaluation error:', err);
+            }
 
             this.viewHUD.showVictoryModal(stars, coinsEarned, () => {
-                this.storage.claimWinReward(stars).then(reward => {
-                    this.storage.getProfile().then(updatedProfile => {
-                        this.store.updateProfile(updatedProfile);
-                    });
-                });
+                if (typeof this.storage.claimWinReward === 'function') {
+                    this.storage.claimWinReward(stars).then(() => {
+                        if (typeof this.storage.getProfile === 'function') {
+                            this.storage.getProfile().then(updatedProfile => {
+                                this.store.updateProfile(updatedProfile);
+                            }).catch(() => {});
+                        }
+                    }).catch(() => {});
+                }
             });
         }
 

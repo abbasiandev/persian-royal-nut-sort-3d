@@ -1,50 +1,82 @@
 // Visual Effects (FX) Engine for Persian Nut Sort Game
+// Batched 1-draw-call trail points + 1-draw-call InstancedMesh confetti + clean GPU disposal.
 
 class FXManager {
     constructor(scene, qualityParams) {
         this.scene = scene;
         this.quality = qualityParams || (window.DeviceProfile ? window.DeviceProfile.params : {
-            fx: { trailPoolSize: 120, confettiCount: 150, spiralStars: 30, spiralGlow: true }
+            fx: { trailPoolSize: 120, confettiCount: 140, spiralStars: 28, spiralGlow: true }
         });
-        this.activeSpirals = new Map(); // boltIndex -> { mesh, stars, rotationSpeed }
-        this.confettiParticles = [];
+        this.activeSpirals = new Map(); // boltIndex -> { group, spiralMesh, glowMesh, starsMesh, rotSpeed, birthTime }
         this.clock = new THREE.Clock();
 
         this.particleTexture = this.generateStarTexture();
 
-        // Pre-allocated trail particle pool (no per-frame geometry/material allocation)
-        this.trailPool = [];
+        // 1. Single-Draw-Call Batched Trail Particle System (replaces 80-120 individual THREE.Points)
+        this.trailPoolSize = this.quality.fx.trailPoolSize;
         this.trailCursor = 0;
-        const poolSize = this.quality.fx.trailPoolSize;
-        for (let i = 0; i < poolSize; i++) {
-            const geom = new THREE.BufferGeometry();
-            geom.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
-            const mat = new THREE.PointsMaterial({
-                size: 0.28,
-                color: 0xa55eea,
-                map: this.particleTexture,
-                transparent: true,
-                opacity: 0.9,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            });
-            const points = new THREE.Points(geom, mat);
-            points.visible = false;
-            points.frustumCulled = false;
-            this.scene.add(points);
-            this.trailPool.push({
-                points: points,
-                geom: geom,
-                mat: mat,
+        this.activeTrailCount = 0;
+        this.trailPositions = new Float32Array(this.trailPoolSize * 3);
+        this.trailColors = new Float32Array(this.trailPoolSize * 3);
+        this.trailMeta = [];
+
+        for (let i = 0; i < this.trailPoolSize; i++) {
+            this.trailPositions[i * 3] = 0;
+            this.trailPositions[i * 3 + 1] = -9999;
+            this.trailPositions[i * 3 + 2] = 0;
+            this.trailColors[i * 3] = 0;
+            this.trailColors[i * 3 + 1] = 0;
+            this.trailColors[i * 3 + 2] = 0;
+            this.trailMeta.push({
                 life: 0,
-                velocity: new THREE.Vector3()
+                decay: 2.4,
+                r: 1, g: 1, b: 1,
+                vx: 0, vy: 0, vz: 0
             });
         }
 
-        // Shared confetti resources (one geometry, one material per color)
+        const trailGeom = new THREE.BufferGeometry();
+        trailGeom.setAttribute('position', new THREE.BufferAttribute(this.trailPositions, 3));
+        trailGeom.setAttribute('color', new THREE.BufferAttribute(this.trailColors, 3));
+
+        const trailMat = new THREE.PointsMaterial({
+            size: 0.30,
+            map: this.particleTexture,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        this.trailPoints = new THREE.Points(trailGeom, trailMat);
+        this.trailPoints.visible = false;
+        this.trailPoints.frustumCulled = false;
+        this.scene.add(this.trailPoints);
+
+        // 2. Single-Draw-Call InstancedMesh Victory Confetti (replaces 60-150 separate THREE.Mesh)
+        this.confettiMax = this.quality.fx.confettiCount;
         this.confettiGeometry = new THREE.PlaneGeometry(0.12, 0.12);
-        this.confettiMaterials = [0x00d2d3, 0xf1c40f, 0xee5253, 0x2e86de, 0x10ac84, 0x8854d0]
-            .map(color => new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
+        this.confettiMaterial = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            side: THREE.DoubleSide
+        });
+        this.confettiPalette = [0x00d2d3, 0xf1c40f, 0xee5253, 0x2e86de, 0x10ac84, 0x8854d0]
+            .map(hex => new THREE.Color(hex).convertSRGBToLinear());
+
+        this.confettiMesh = new THREE.InstancedMesh(this.confettiGeometry, this.confettiMaterial, this.confettiMax);
+        this.confettiMesh.visible = false;
+        this.confettiMesh.frustumCulled = false;
+        this.scene.add(this.confettiMesh);
+
+        this.confettiData = [];
+        this.confettiActive = false;
+        this._dummy = new THREE.Object3D();
+        this._tmpColor = new THREE.Color();
+    }
+
+    hasActiveFastFX() {
+        return this.activeTrailCount > 0 || this.confettiActive;
     }
 
     generateStarTexture() {
@@ -79,33 +111,33 @@ class FXManager {
         return new THREE.CanvasTexture(canvas);
     }
 
-    // Create the iconic glowing spiral ribbon around a completed bolt (matching shot_01.webp)
+    // Create glowing spiral ribbon around a completed bolt
     createCompletedSpiral(boltIndex, worldPos, colorHex = 0xffd32a) {
         if (this.activeSpirals.has(boltIndex)) return;
 
         const group = new THREE.Group();
         group.position.copy(worldPos);
 
-        // 1. Generate Helical Ribbon Curve
         const points = [];
         const turns = 2.5;
         const height = 2.4;
         const radius = 0.85;
-        const count = 90;
+        const count = 64;
 
         for (let i = 0; i <= count; i++) {
             const t = i / count;
             const angle = t * Math.PI * 2 * turns;
-            const x = radius * Math.cos(angle);
-            const z = radius * Math.sin(angle);
-            const y = 0.35 + t * height;
-            points.push(new THREE.Vector3(x, y, z));
+            points.push(new THREE.Vector3(
+                radius * Math.cos(angle),
+                0.35 + t * height,
+                radius * Math.sin(angle)
+            ));
         }
 
         const curve = new THREE.CatmullRomCurve3(points);
-        const tubeGeom = new THREE.TubeGeometry(curve, 80, 0.055, 8, false);
+        const tubeGeom = new THREE.TubeGeometry(curve, 56, 0.052, 6, false);
         const tubeMat = new THREE.MeshBasicMaterial({
-            color: colorHex,
+            color: new THREE.Color(colorHex).convertSRGBToLinear(),
             transparent: true,
             opacity: 0.85,
             blending: THREE.AdditiveBlending
@@ -116,22 +148,21 @@ class FXManager {
         // Secondary glow ribbon (skipped on LOW tier)
         let glowMesh = null;
         if (this.quality.fx.spiralGlow) {
-            const tubeGeom2 = new THREE.TubeGeometry(curve, 80, 0.09, 8, false);
+            const tubeGeom2 = new THREE.TubeGeometry(curve, 56, 0.085, 6, false);
             const tubeMat2 = new THREE.MeshBasicMaterial({
                 color: 0xffffff,
                 transparent: true,
-                opacity: 0.4,
+                opacity: 0.35,
                 blending: THREE.AdditiveBlending
             });
             glowMesh = new THREE.Mesh(tubeGeom2, tubeMat2);
             group.add(glowMesh);
         }
 
-        // 2. Sparkle Star Particle Halo
+        // Sparkle Star Particle Halo
         const starCount = this.quality.fx.spiralStars;
         const starGeom = new THREE.BufferGeometry();
         const positions = new Float32Array(starCount * 3);
-        const scales = new Float32Array(starCount);
 
         for (let i = 0; i < starCount; i++) {
             const angle = Math.random() * Math.PI * 2;
@@ -139,7 +170,6 @@ class FXManager {
             positions[i * 3] = r * Math.cos(angle);
             positions[i * 3 + 1] = 0.4 + Math.random() * 2.3;
             positions[i * 3 + 2] = r * Math.sin(angle);
-            scales[i] = 0.15 + Math.random() * 0.25;
         }
 
         starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -155,143 +185,228 @@ class FXManager {
 
         this.scene.add(group);
         this.activeSpirals.set(boltIndex, {
-            group: group,
-            spiralMesh: spiralMesh,
-            glowMesh: glowMesh,
-            starsMesh: starsMesh,
+            group,
+            spiralMesh,
+            glowMesh,
+            starsMesh,
             rotSpeed: 2.2,
             birthTime: performance.now()
         });
     }
 
+    _disposeSpiralItem(item) {
+        if (!item) return;
+        this.scene.remove(item.group);
+        if (item.spiralMesh) {
+            item.spiralMesh.geometry.dispose();
+            item.spiralMesh.material.dispose();
+        }
+        if (item.glowMesh) {
+            item.glowMesh.geometry.dispose();
+            item.glowMesh.material.dispose();
+        }
+        if (item.starsMesh) {
+            item.starsMesh.geometry.dispose();
+            item.starsMesh.material.dispose();
+        }
+    }
+
     removeCompletedSpiral(boltIndex) {
         if (!this.activeSpirals.has(boltIndex)) return;
-        const item = this.activeSpirals.get(boltIndex);
-        this.scene.remove(item.group);
+        this._disposeSpiralItem(this.activeSpirals.get(boltIndex));
         this.activeSpirals.delete(boltIndex);
     }
 
     clearAllSpirals() {
-        this.activeSpirals.forEach(item => {
-            this.scene.remove(item.group);
-        });
+        this.activeSpirals.forEach(item => this._disposeSpiralItem(item));
         this.activeSpirals.clear();
     }
 
-    // Spawn flight trail particle behind flying nut (like shot_01.webp violet trail)
-    // Uses the pre-allocated pool — zero geometry/material allocation per call.
-    spawnTrailParticle(pos, colorHex = 0xa55eea) {
-        // Recycle a dead slot; fall back to round-robin over the oldest slot
-        let slot = null;
-        for (let i = 0; i < this.trailPool.length; i++) {
-            const candidate = this.trailPool[this.trailCursor];
-            this.trailCursor = (this.trailCursor + 1) % this.trailPool.length;
-            if (candidate.life <= 0) { slot = candidate; break; }
-        }
-        if (!slot) return;
-
-        slot.mat.color.setHex(colorHex);
-        const posAttr = slot.geom.attributes.position;
-        posAttr.setXYZ(0, pos.x, pos.y, pos.z);
-        posAttr.needsUpdate = true;
-        slot.points.visible = true;
-        slot.mat.opacity = 0.9;
-        slot.mat.size = 0.28;
-        slot.life = 1.0;
-        slot.decay = 2.4; // disappears in ~0.4s
-        slot.velocity.set(
-            (Math.random() - 0.5) * 0.2,
-            (Math.random() - 0.5) * 0.2,
-            (Math.random() - 0.5) * 0.2
-        );
+    clearConfetti() {
+        this.confettiData.length = 0;
+        this.confettiActive = false;
+        this.confettiMesh.visible = false;
     }
 
-    // Confetti celebration for victory
+    // Spawn flight trail particle into the single batched THREE.Points buffer
+    spawnTrailParticle(pos, colorHex = 0xa55eea) {
+        let slotIdx = -1;
+        for (let i = 0; i < this.trailPoolSize; i++) {
+            const candidate = this.trailCursor;
+            this.trailCursor = (this.trailCursor + 1) % this.trailPoolSize;
+            if (this.trailMeta[candidate].life <= 0) {
+                slotIdx = candidate;
+                break;
+            }
+        }
+        if (slotIdx === -1) return;
+
+        this._tmpColor.setHex(colorHex).convertSRGBToLinear();
+        const m = this.trailMeta[slotIdx];
+        m.life = 1.0;
+        m.decay = 2.4;
+        m.r = this._tmpColor.r;
+        m.g = this._tmpColor.g;
+        m.b = this._tmpColor.b;
+        m.vx = (Math.random() - 0.5) * 0.2;
+        m.vy = (Math.random() - 0.5) * 0.2;
+        m.vz = (Math.random() - 0.5) * 0.2;
+
+        const base = slotIdx * 3;
+        this.trailPositions[base] = pos.x;
+        this.trailPositions[base + 1] = pos.y;
+        this.trailPositions[base + 2] = pos.z;
+        this.trailColors[base] = m.r;
+        this.trailColors[base + 1] = m.g;
+        this.trailColors[base + 2] = m.b;
+
+        this.activeTrailCount++;
+        this.trailPoints.visible = true;
+        this.trailPoints.geometry.attributes.position.needsUpdate = true;
+        this.trailPoints.geometry.attributes.color.needsUpdate = true;
+    }
+
+    // Single-draw-call instanced confetti celebration for victory
     spawnVictoryConfetti() {
-        const count = this.quality.fx.confettiCount;
+        this.confettiData.length = 0;
+        const dummy = this._dummy;
 
-        for (let i = 0; i < count; i++) {
-            const mat = this.confettiMaterials[Math.floor(Math.random() * this.confettiMaterials.length)];
-            const mesh = new THREE.Mesh(this.confettiGeometry, mat);
+        for (let i = 0; i < this.confettiMax; i++) {
+            const px = (Math.random() - 0.5) * 8;
+            const py = 3.5 + Math.random() * 2;
+            const pz = (Math.random() - 0.5) * 3;
 
-            mesh.position.set(
-                (Math.random() - 0.5) * 8,
-                3.5 + Math.random() * 2,
-                (Math.random() - 0.5) * 3
-            );
-
-            this.scene.add(mesh);
-            this.confettiParticles.push({
-                mesh: mesh,
-                vel: new THREE.Vector3(
-                    (Math.random() - 0.5) * 3,
-                    1 + Math.random() * 3,
-                    (Math.random() - 0.5) * 2
-                ),
-                rotVel: new THREE.Vector3(
-                    Math.random() * 8,
-                    Math.random() * 8,
-                    Math.random() * 8
-                ),
+            this.confettiData.push({
+                x: px, y: py, z: pz,
+                vx: (Math.random() - 0.5) * 3,
+                vy: 1 + Math.random() * 3,
+                vz: (Math.random() - 0.5) * 2,
+                rx: Math.random() * Math.PI,
+                ry: Math.random() * Math.PI,
+                rz: Math.random() * Math.PI,
+                vrx: Math.random() * 8,
+                vry: Math.random() * 8,
+                vrz: Math.random() * 8,
                 life: 3.5
             });
+
+            dummy.position.set(px, py, pz);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            this.confettiMesh.setMatrixAt(i, dummy.matrix);
+
+            const col = this.confettiPalette[i % this.confettiPalette.length];
+            if (typeof this.confettiMesh.setColorAt === 'function') {
+                this.confettiMesh.setColorAt(i, col);
+            }
         }
+
+        this.confettiMesh.instanceMatrix.needsUpdate = true;
+        if (this.confettiMesh.instanceColor) {
+            this.confettiMesh.instanceColor.needsUpdate = true;
+        }
+        this.confettiMesh.visible = true;
+        this.confettiActive = true;
     }
 
     // Per-frame update loop
     update(delta) {
-        // Animate completed spirals
-        const now = performance.now();
-        this.activeSpirals.forEach(item => {
-            item.group.rotation.y += item.rotSpeed * delta;
-            // Pulsing opacity
+        // 1. Animate completed spirals
+        if (this.activeSpirals.size > 0) {
+            const now = performance.now();
             const pulse = 0.7 + 0.3 * Math.sin(now * 0.005);
-            item.spiralMesh.material.opacity = pulse;
-            if (item.glowMesh) {
-                item.glowMesh.material.opacity = pulse * 0.5;
-            }
+            this.activeSpirals.forEach(item => {
+                item.group.rotation.y += item.rotSpeed * delta;
+                item.spiralMesh.material.opacity = pulse;
+                if (item.glowMesh) {
+                    item.glowMesh.material.opacity = pulse * 0.45;
+                }
 
-            // Float stars slightly
-            const positions = item.starsMesh.geometry.attributes.position.array;
-            for (let i = 1; i < positions.length; i += 3) {
-                positions[i] += delta * 0.3;
-                if (positions[i] > 2.8) positions[i] = 0.4;
-            }
-            item.starsMesh.geometry.attributes.position.needsUpdate = true;
-        });
-
-        // Animate pooled trail particles
-        for (let i = 0; i < this.trailPool.length; i++) {
-            const p = this.trailPool[i];
-            if (p.life <= 0) continue;
-            p.life -= p.decay * delta;
-            if (p.life <= 0) {
-                p.points.visible = false;
-            } else {
-                p.points.position.addScaledVector(p.velocity, delta);
-                p.mat.opacity = p.life * 0.9;
-                p.mat.size = 0.28 * (1 + (1 - p.life) * 0.8);
-            }
+                const positions = item.starsMesh.geometry.attributes.position.array;
+                for (let i = 1; i < positions.length; i += 3) {
+                    positions[i] += delta * 0.3;
+                    if (positions[i] > 2.8) positions[i] = 0.4;
+                }
+                item.starsMesh.geometry.attributes.position.needsUpdate = true;
+            });
         }
 
-        // Animate victory confetti
-        for (let i = this.confettiParticles.length - 1; i >= 0; i--) {
-            const c = this.confettiParticles[i];
-            c.life -= delta;
-            if (c.life <= 0) {
-                this.scene.remove(c.mesh); // geometry/material are shared — never disposed here
-                this.confettiParticles.splice(i, 1);
-            } else {
-                c.vel.y -= 9.8 * delta; // Gravity
-                c.mesh.position.addScaledVector(c.vel, delta);
-                c.mesh.rotation.x += c.rotVel.x * delta;
-                c.mesh.rotation.y += c.rotVel.y * delta;
-                c.mesh.rotation.z += c.rotVel.z * delta;
+        // 2. Animate single-draw-call batched trail particles
+        if (this.activeTrailCount > 0) {
+            let stillAlive = 0;
+            for (let i = 0; i < this.trailPoolSize; i++) {
+                const m = this.trailMeta[i];
+                if (m.life <= 0) continue;
 
-                if (c.mesh.position.y < -0.1) {
-                    c.mesh.position.y = -0.1;
-                    c.vel.set(0, 0, 0);
+                m.life -= m.decay * delta;
+                const base = i * 3;
+                if (m.life <= 0) {
+                    m.life = 0;
+                    this.trailPositions[base + 1] = -9999;
+                    this.trailColors[base] = 0;
+                    this.trailColors[base + 1] = 0;
+                    this.trailColors[base + 2] = 0;
+                } else {
+                    stillAlive++;
+                    this.trailPositions[base] += m.vx * delta;
+                    this.trailPositions[base + 1] += m.vy * delta;
+                    this.trailPositions[base + 2] += m.vz * delta;
+                    this.trailColors[base] = m.r * m.life;
+                    this.trailColors[base + 1] = m.g * m.life;
+                    this.trailColors[base + 2] = m.b * m.life;
                 }
+            }
+            this.activeTrailCount = stillAlive;
+            this.trailPoints.visible = stillAlive > 0;
+            this.trailPoints.geometry.attributes.position.needsUpdate = true;
+            this.trailPoints.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // 3. Animate single-draw-call instanced victory confetti
+        if (this.confettiActive) {
+            let alive = 0;
+            const dummy = this._dummy;
+            for (let i = 0; i < this.confettiData.length; i++) {
+                const c = this.confettiData[i];
+                if (c.life <= 0) {
+                    dummy.position.set(0, -9999, 0);
+                    dummy.scale.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    this.confettiMesh.setMatrixAt(i, dummy.matrix);
+                    continue;
+                }
+                c.life -= delta;
+                if (c.life <= 0) {
+                    dummy.position.set(0, -9999, 0);
+                    dummy.scale.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    this.confettiMesh.setMatrixAt(i, dummy.matrix);
+                } else {
+                    alive++;
+                    c.vy -= 9.8 * delta;
+                    c.x += c.vx * delta;
+                    c.y += c.vy * delta;
+                    c.z += c.vz * delta;
+                    if (c.y < -0.1) {
+                        c.y = -0.1;
+                        c.vx = 0; c.vy = 0; c.vz = 0;
+                    }
+                    c.rx += c.vrx * delta;
+                    c.ry += c.vry * delta;
+                    c.rz += c.vrz * delta;
+
+                    dummy.position.set(c.x, c.y, c.z);
+                    dummy.rotation.set(c.rx, c.ry, c.rz);
+                    dummy.scale.set(1, 1, 1);
+                    dummy.updateMatrix();
+                    this.confettiMesh.setMatrixAt(i, dummy.matrix);
+                }
+            }
+            this.confettiMesh.instanceMatrix.needsUpdate = true;
+            if (alive === 0) {
+                this.confettiActive = false;
+                this.confettiMesh.visible = false;
             }
         }
     }

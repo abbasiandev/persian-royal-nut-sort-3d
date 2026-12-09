@@ -261,4 +261,174 @@ test('Victory stars retain visuals and sound without haptics', () => {
     }
 });
 
+test('Retina iPhone with Safari 4-core cap still uses antialiased MID quality', () => {
+    const profile = detectProfile({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)',
+        coarse: true,
+        cores: 4,
+        memory: undefined,
+        dpr: 3
+    });
+    assert.strictEqual(profile.tier, 'MID');
+    assert.strictEqual(profile.params.antialias, true);
+    assert.strictEqual(profile.params.precision, 'highp');
+});
+
+test('LOW tier keeps highp precision for clean metallic threads', () => {
+    const profile = detectProfile({
+        userAgent: 'Mozilla/5.0 (Linux; Android 10) Chrome/120.0 Mobile',
+        coarse: true,
+        cores: 2,
+        memory: 2,
+        dpr: 2
+    });
+    assert.strictEqual(profile.tier, 'LOW');
+    assert.strictEqual(profile.params.precision, 'highp');
+});
+
+test('Victory audio does not clash bolt-complete chime with win fanfare and is idempotent', () => {
+    const store = new GameStateStore();
+    store.resetBoardForLevel(1, 'مرحله ۱', 1, [
+        ['TURQUOISE', 'TURQUOISE', 'TURQUOISE'],
+        ['TURQUOISE'],
+        []
+    ]);
+
+    const audioEvents = [];
+    const noop = () => {};
+    const useCases = new GameUseCases({
+        store,
+        rules: NutSortRules,
+        config: GameConfig,
+        view3d: {
+            clearTargetIndicators: noop,
+            animateCascadingMove: ({ onComplete }) => onComplete(),
+            addCompletedSpiral: noop,
+            removeCompletedSpiral: noop,
+            revealMysteryNutMesh: noop,
+            spawnVictoryFX: noop
+        },
+        viewHUD: {
+            showVictoryModal: noop,
+            updateProfileDisplay: noop,
+            safeTimeout: noop
+        },
+        audio: {
+            playFlight: () => audioEvents.push('flight'),
+            playClink: () => audioEvents.push('clink'),
+            playWin: () => audioEvents.push('win'),
+            playBoltComplete: () => audioEvents.push('boltComplete'),
+            playMysteryReveal: () => audioEvents.push('mystery')
+        },
+        feedback: {
+            triggerSelect: noop, triggerLand: noop, triggerError: noop,
+            triggerBoltComplete: noop, triggerMysteryReveal: noop,
+            triggerVictory: noop, triggerStarPop: noop
+        },
+        storage: {
+            saveLastLevelPlayed: noop,
+            saveProfile: async () => ({})
+        },
+        solver: { checkDeadlock: async () => ({ isDeadlock: false }) },
+        levelRepo: { getColorHex: () => 0x00d2d3 }
+    });
+
+    store.setSelectedBatch(1, { colorKey: 'TURQUOISE', count: 1 });
+    useCases.executeMove(1, 0);
+    // Calling handleVictory a second time must be a complete no-op
+    useCases.handleVictory();
+
+    assert.strictEqual(store.getStatus(), 'WON');
+    assert.strictEqual(store.getSnapshot().usedUndo, false);
+    assert.strictEqual(audioEvents.filter(e => e === 'win').length, 1);
+    assert.strictEqual(audioEvents.filter(e => e === 'boltComplete').length, 0);
+});
+
+test('GameStateStore tracks usedUndo accurately for Strategic Genius trophy', () => {
+    const store = new GameStateStore();
+    store.resetBoardForLevel(1, 'مرحله ۱', 3, [['TURQUOISE'], []]);
+    store.applyMove(0, 1, 1, false);
+    assert.strictEqual(store.getSnapshot().usedUndo, false);
+    store.popUndoMove();
+    assert.strictEqual(store.getSnapshot().usedUndo, true);
+});
+
+test('SoundManager enforces limiter bus, voice cap, and stopAll()', () => {
+    const SoundManager = require('../js/audio.js');
+    let createdOscs = 0;
+    let stoppedOscs = 0;
+    let compressorCreated = false;
+
+    const prevWindow = global.window;
+    try {
+        global.window = {
+            AudioContext: class MockAudioContext {
+                constructor() {
+                    this.state = 'running';
+                    this.currentTime = 1.0;
+                    this.destination = { connect() {} };
+                }
+                createGain() {
+                    return {
+                        gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} },
+                        connect() {},
+                        disconnect() {}
+                    };
+                }
+                createDynamicsCompressor() {
+                    compressorCreated = true;
+                    const p = { setValueAtTime() {} };
+                    return { threshold: p, knee: p, ratio: p, attack: p, release: p, connect() {} };
+                }
+                createOscillator() {
+                    createdOscs++;
+                    return {
+                        type: 'sine',
+                        frequency: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+                        connect() {},
+                        disconnect() {},
+                        start() {},
+                        stop() { stoppedOscs++; }
+                    };
+                }
+                resume() { return Promise.resolve(); }
+            }
+        };
+
+        const sm = new SoundManager();
+        sm.init();
+        assert.strictEqual(compressorCreated, true);
+
+        // Try spawning 60 tones rapidly -> hard capped at MAX_ACTIVE_VOICES (24)
+        for (let i = 0; i < 60; i++) {
+            sm._playTone({ freq: 440 + i, duration: 0.5 });
+        }
+        assert.strictEqual(createdOscs, sm.MAX_ACTIVE_VOICES);
+        assert.strictEqual(sm.activeVoices.size, sm.MAX_ACTIVE_VOICES);
+
+        sm.stopAll();
+        assert.strictEqual(sm.activeVoices.size, 0);
+        assert.ok(stoppedOscs >= sm.MAX_ACTIVE_VOICES);
+    } finally {
+        restoreGlobal('window', prevWindow);
+    }
+});
+
+test('GameScene.updateAnimations removes animation before invoking onComplete (prevents crash-loop freeze)', () => {
+    const sceneSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+    const spliceIdx = sceneSrc.indexOf('this.activeAnimations.splice(i, 1);');
+    const cbIdx = sceneSrc.indexOf('anim.onComplete();', spliceIdx);
+    assert(spliceIdx > 0, 'updateAnimations must splice finished animation');
+    assert(cbIdx > spliceIdx, 'splice must happen BEFORE anim.onComplete() to prevent infinite 60fps re-execution');
+});
+
+test('Edge bundle is fresh and free of victory crash and Retina demotion regressions', () => {
+    const bundle = fs.readFileSync(path.join(__dirname, '..', 'dist', 'arvan-edge-bundle.js'), 'utf8');
+    assert(!bundle.includes('snapshot.undoStack.length'), 'Bundle must not ship the snapshot.undoStack.length crash bug');
+    assert(!bundle.includes('dpr > 2.6'), 'Bundle must not demote Retina devices by DPR');
+    assert(bundle.includes('/api/rewards/win'), 'Bundle must serve /api/rewards/win JSON route');
+    assert(bundle.includes('createDynamicsCompressor'), 'Bundle must include anti-clipping audio compressor');
+    assert(bundle.includes('PMREMGenerator'), 'Bundle must include studio IBL PMREM environment');
+});
+
 console.log(`\n🎉 ALL ${passedTests} MOBILE REGRESSION TESTS PASSED!\n`);

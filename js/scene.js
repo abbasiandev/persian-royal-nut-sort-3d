@@ -32,17 +32,29 @@ class GameScene {
         this.renderer.setSize(this.width, this.height);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio));
         this.renderer.shadowMap.enabled = this.quality.shadows.enabled;
+        this.renderer.shadowMap.autoUpdate = false;
+        this.renderer.shadowMap.needsUpdate = true;
         this.renderer.shadowMap.type = this.quality.shadows.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.22;
+        this.renderer.toneMappingExposure = 1.05;
         if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
         if (THREE.SRGBColorSpace) this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.container.appendChild(this.renderer.domElement);
+
+        this.maxAnisotropy = (this.renderer.capabilities && typeof this.renderer.capabilities.getMaxAnisotropy === 'function')
+            ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
+            : 4;
 
         this.raycaster = new THREE.Raycaster();
         this.mouse = new THREE.Vector2();
         this.targetCamX = 0;
         this.targetCamY = 2.6;
+
+        // Render & shadow scheduling flags (zero-waste idle GPU pacing)
+        this._needsRender = true;
+        this._needsShadowUpdate = true;
+        this._lastRenderTime = 0;
+        this._isCoarsePointer = Boolean(window.DeviceProfile && window.DeviceProfile.isCoarsePointer);
 
         // Theme texture cache: regenerate once per theme, not on every level load
         this._texCache = new Map();
@@ -54,7 +66,8 @@ class GameScene {
         this.parallaxEnabled = this.quality.parallax &&
             ((typeof window.matchMedia !== 'function') || window.matchMedia('(pointer: fine)').matches);
 
-        this.boltFactory = new BoltFactory(this.quality);
+        this.setupStudioEnvironment();
+        this.boltFactory = new BoltFactory(this.quality, this.maxAnisotropy);
         this.nutFactory = new NutFactory(this.quality);
         this.fx = new FXManager(this.scene, this.quality);
 
@@ -78,45 +91,120 @@ class GameScene {
                 cancelAnimationFrame(this._rafId);
             } else {
                 this.clock.getDelta(); // flush stale time accumulated while hidden
+                this.markDirty(false);
                 this._rafId = requestAnimationFrame(this.animate);
             }
         });
     }
 
-    setupLighting() {
-        // Soft warm ambient base
-        const ambientLight = new THREE.AmbientLight(0xfff5ea, 0.75);
-        this.scene.add(ambientLight);
+    markDirty(updateShadows = false) {
+        this._needsRender = true;
+        if (updateShadows) {
+            this._needsShadowUpdate = true;
+        }
+    }
 
-        // Main warm key directional light (Sunset / Palace lantern) - balanced to prevent glare clipping
-        const dirLight = new THREE.DirectionalLight(0xffeedd, 1.15);
+    /**
+     * Generates a lightweight procedural Studio IBL Environment Map via PMREMGenerator.
+     * Gives metallic steel bolts, antique brass rosettes, and glazed Minakari nuts
+     * luminous, photorealistic reflections instead of pitch-black dead metal.
+     */
+    setupStudioEnvironment() {
+        if (typeof THREE.PMREMGenerator !== 'function') return;
+        try {
+            const envCanvas = document.createElement('canvas');
+            envCanvas.width = 256;
+            envCanvas.height = 128;
+            const ctx = envCanvas.getContext('2d');
+
+            // Smooth vertical studio sky-to-floor bounce gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, 128);
+            grad.addColorStop(0.00, '#fff7e8'); // overhead warm studio ceiling
+            grad.addColorStop(0.28, '#cbd7e6'); // bright studio upper wall
+            grad.addColorStop(0.48, '#546478'); // neutral metallic horizon band
+            grad.addColorStop(0.55, '#2b2230'); // royal velvet table reflection horizon
+            grad.addColorStop(1.00, '#180f18'); // warm dark floor bounce
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 128);
+
+            // Overhead bright softbox strip (creates crisp vertical sheen on steel cylinders)
+            const topBox = ctx.createLinearGradient(0, 8, 0, 44);
+            topBox.addColorStop(0, 'rgba(255, 252, 245, 0.95)');
+            topBox.addColorStop(1, 'rgba(255, 252, 245, 0.0)');
+            ctx.fillStyle = topBox;
+            ctx.fillRect(20, 8, 216, 36);
+
+            // Left crisp studio cool-silver vertical reflector strip
+            const leftStrip = ctx.createLinearGradient(28, 0, 76, 0);
+            leftStrip.addColorStop(0, 'rgba(180, 235, 255, 0.0)');
+            leftStrip.addColorStop(0.5, 'rgba(220, 248, 255, 0.92)');
+            leftStrip.addColorStop(1, 'rgba(180, 235, 255, 0.0)');
+            ctx.fillStyle = leftStrip;
+            ctx.fillRect(28, 16, 48, 86);
+
+            // Front-right warm golden palace lantern reflector strip
+            const rightStrip = ctx.createLinearGradient(168, 0, 224, 0);
+            rightStrip.addColorStop(0, 'rgba(255, 225, 160, 0.0)');
+            rightStrip.addColorStop(0.5, 'rgba(255, 242, 200, 0.95)');
+            rightStrip.addColorStop(1, 'rgba(255, 225, 160, 0.0)');
+            ctx.fillStyle = rightStrip;
+            ctx.fillRect(168, 14, 56, 88);
+
+            // Front key highlight softbox
+            const keySpot = ctx.createRadialGradient(128, 38, 4, 128, 38, 36);
+            keySpot.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+            keySpot.addColorStop(0.5, 'rgba(255, 245, 230, 0.45)');
+            keySpot.addColorStop(1, 'rgba(255, 245, 230, 0.0)');
+            ctx.fillStyle = keySpot;
+            ctx.fillRect(88, 0, 80, 76);
+
+            const rawTex = new THREE.CanvasTexture(envCanvas);
+            if (THREE.sRGBEncoding) rawTex.encoding = THREE.sRGBEncoding;
+            rawTex.mapping = THREE.EquirectangularReflectionMapping;
+
+            const pmrem = new THREE.PMREMGenerator(this.renderer);
+            pmrem.compileEquirectangularShader();
+            const rt = pmrem.fromEquirectangular(rawTex);
+            this.envMap = rt.texture;
+            this.scene.environment = this.envMap;
+
+            rawTex.dispose();
+            pmrem.dispose();
+        } catch (err) {
+            console.warn('[GameScene] Studio PMREM environment unavailable, using direct lights:', err);
+        }
+    }
+
+    setupLighting() {
+        // Warm sky + rich royal floor hemisphere bounce (works hand-in-hand with PMREM IBL)
+        const hemiLight = new THREE.HemisphereLight(0xfff5e8, 0x261822, 0.60);
+        this.scene.add(hemiLight);
+
+        // Main warm key directional light (casts crisp shadows onto the velvet table)
+        const dirLight = new THREE.DirectionalLight(0xfff4e6, 1.35);
         dirLight.position.set(4, 9, 7);
         dirLight.castShadow = this.quality.shadows.enabled;
         dirLight.shadow.mapSize.width = this.quality.shadows.mapSize;
         dirLight.shadow.mapSize.height = this.quality.shadows.mapSize;
         dirLight.shadow.camera.near = 0.5;
-        dirLight.shadow.camera.far = 25;
-        dirLight.shadow.camera.left = -7;
-        dirLight.shadow.camera.right = 7;
-        dirLight.shadow.camera.top = 6;
+        dirLight.shadow.camera.far = 24;
+        dirLight.shadow.camera.left = -7.5;
+        dirLight.shadow.camera.right = 7.5;
+        dirLight.shadow.camera.top = 5.5;
         dirLight.shadow.camera.bottom = -2;
-        dirLight.shadow.bias = -0.0003;
+        dirLight.shadow.bias = -0.0005;
+        dirLight.shadow.normalBias = 0.02;
         this.scene.add(dirLight);
 
         // Persian Dynamic rim / fill light from left (adapts to level theme)
-        this.leftRimLight = new THREE.DirectionalLight(0x00d2d3, 0.65);
+        this.leftRimLight = new THREE.DirectionalLight(0x00d2d3, 0.72);
         this.leftRimLight.position.set(-6, 4, -2);
         this.scene.add(this.leftRimLight);
 
         // Warm golden rim light from right rear (adapts to level theme)
-        this.rightRimLight = new THREE.DirectionalLight(0xf39c12, 0.5);
+        this.rightRimLight = new THREE.DirectionalLight(0xf39c12, 0.58);
         this.rightRimLight.position.set(6, 4, -4);
         this.scene.add(this.rightRimLight);
-
-        // Point light on the bolts row for intense specular reflection
-        const specularPoint = new THREE.PointLight(0xffffff, 0.5, 12);
-        specularPoint.position.set(0, 4, 3);
-        this.scene.add(specularPoint);
     }
 
     getPalaceTheme(themeKey) {
@@ -408,8 +496,11 @@ class GameScene {
         ctx.restore();
 
         const texture = new THREE.CanvasTexture(canvas);
+        if (THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
         texture.minFilter = THREE.LinearFilter;
         texture.magFilter = THREE.LinearFilter;
+        texture.wrapS = THREE.ClampToEdgeWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
         return texture;
     }
 
@@ -481,9 +572,34 @@ class GameScene {
         });
 
         const texture = new THREE.CanvasTexture(tableCanvas);
+        if (THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
+        texture.generateMipmaps = true;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.anisotropy = this.maxAnisotropy;
         return texture;
+    }
+
+    /**
+     * Center-crops the 16:9 palace background texture to match the active viewport aspect
+     * so portrait phones display proportional arches and lanterns with zero horizontal squashing.
+     */
+    updateBackgroundAspect() {
+        if (!this.bgTexture || !this.width || !this.height) return;
+        const viewAspect = this.width / this.height;
+        const texAspect = 2048 / 1152;
+        if (viewAspect < texAspect) {
+            const cropWidth = Math.max(0.28, viewAspect / texAspect);
+            this.bgTexture.repeat.set(cropWidth, 1);
+            this.bgTexture.offset.set((1 - cropWidth) * 0.5, 0);
+        } else {
+            const cropHeight = Math.max(0.28, texAspect / viewAspect);
+            this.bgTexture.repeat.set(1, cropHeight);
+            this.bgTexture.offset.set(0, (1 - cropHeight) * 0.5);
+        }
+        this.bgTexture.needsUpdate = true;
     }
 
     updateThemeBackground(dominantColorKey = 'TURQUOISE', levelIndex = 1) {
@@ -515,6 +631,7 @@ class GameScene {
 
         this.bgTexture = cached.bg;
         this.scene.background = this.bgTexture;
+        this.updateBackgroundAspect();
 
         if (this.leftRimLight) {
             this.leftRimLight.color.setHex(theme.rimLight);
@@ -541,6 +658,7 @@ class GameScene {
         if (container && theme.cssBackground) {
             container.style.background = theme.cssBackground;
         }
+        this.markDirty(false);
     }
 
     updateAtmosphereTheme(dominantColorKey, levelIndex) {
@@ -549,11 +667,12 @@ class GameScene {
 
     setupEnvironment() {
         const tableTexture = this.generateTableTexture('TURQUOISE');
-        const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, 64);
+        const tableGeom = new THREE.CylinderGeometry(24, 26, 0.8, 48);
         const tableMat = new THREE.MeshStandardMaterial({
             map: tableTexture,
-            roughness: 0.65, // Matte satin finish, eliminates glare washout!
-            metalness: 0.08
+            roughness: 0.88, // Deep matte royal velvet — prevents studio envMap glare washout!
+            metalness: 0.04,
+            envMapIntensity: 0.22
         });
         this.tableMesh = new THREE.Mesh(tableGeom, tableMat);
         this.tableMesh.position.set(0, -0.4, 0);
@@ -574,6 +693,7 @@ class GameScene {
                 const normY = (e.clientY / window.innerHeight) * 2 - 1;
                 this.targetCamX = normX * 0.35;
                 this.targetCamY = 2.6 - normY * 0.20;
+                this.markDirty(false);
             });
         }
 
@@ -588,6 +708,8 @@ class GameScene {
         this.updateCameraFraming(this.boltMeshes.length || 4);
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(this.width, this.height);
+        this.updateBackgroundAspect();
+        this.markDirty(false);
     }
 
     updateCameraFraming(boltCount) {
@@ -656,14 +778,24 @@ class GameScene {
     // ====================================================================
 
     rebuildBoard(snapshot) {
-        // Clear existing 3D elements
+        // Clear existing 3D elements and dispose per-instance materials (geometries are shared!)
         this.boltMeshes.forEach(b => {
+            if (b.targetRingMesh && b.targetRingMesh.material) {
+                b.targetRingMesh.material.dispose();
+            }
             this.scene.remove(b.group);
-            b.nutMeshes.forEach(m => this.scene.remove(m));
+            b.nutMeshes.forEach(m => {
+                if (m.userData && !m.userData.isSharedMaterial && m.material) {
+                    m.material.dispose();
+                }
+                this.scene.remove(m);
+            });
         });
         this.boltMeshes = [];
         this.activeAnimations = [];
+        this.wobble = null;
         this.fx.clearAllSpirals();
+        if (typeof this.fx.clearConfetti === 'function') this.fx.clearConfetti();
 
         const boltCount = snapshot.bolts.length;
         const spacing = 1.35;
@@ -699,6 +831,7 @@ class GameScene {
 
         this.updateCameraFraming(boltCount);
         this.onWindowResize();
+        this.markDirty(true);
     }
 
     addNewBoltMesh(newBoltIndex, totalBolts) {
@@ -732,6 +865,7 @@ class GameScene {
         });
 
         this.updateCameraFraming(totalBolts);
+        this.markDirty(true);
     }
 
     // ====================================================================
@@ -752,10 +886,13 @@ class GameScene {
             if (canAccept) {
                 ring.material.color.setHex(0xffd700);
                 ring.material.opacity = 0.85;
+                ring.visible = true;
             } else {
                 ring.material.opacity = 0.0;
+                ring.visible = false;
             }
         });
+        this.markDirty(false);
     }
 
     clearTargetIndicators() {
@@ -763,8 +900,10 @@ class GameScene {
             if (b.targetRingMesh) {
                 b.targetRingMesh.material.opacity = 0.0;
                 b.targetRingMesh.material.color.setHex(0xffd700);
+                b.targetRingMesh.visible = false;
             }
         });
+        this.markDirty(false);
     }
 
     flashBoltBaseRingRed(boltIndex) {
@@ -773,9 +912,13 @@ class GameScene {
         if (ring) {
             ring.material.color.setHex(0xff3838);
             ring.material.opacity = 0.95;
+            ring.visible = true;
+            this.markDirty(false);
             setTimeout(() => {
                 ring.material.opacity = 0.0;
                 ring.material.color.setHex(0xffd700);
+                ring.visible = false;
+                this.markDirty(false);
             }, 300);
         }
     }
@@ -794,6 +937,7 @@ class GameScene {
             frequency: animCfg.WOBBLE_FREQUENCY || 6.0,
             baseXs: liftingAnims.map(a => a.mesh.position.x)
         };
+        this.markDirty(false);
     }
 
     pulseHintSourceBolt(boltIndex) {
@@ -801,8 +945,12 @@ class GameScene {
         if (!bolt || bolt.nutMeshes.length === 0) return;
         const topNut = bolt.nutMeshes[bolt.nutMeshes.length - 1];
         topNut.position.y += 0.2;
+        this.markDirty(true);
         setTimeout(() => {
-            if (topNut) topNut.position.y -= 0.2;
+            if (topNut) {
+                topNut.position.y -= 0.2;
+                this.markDirty(true);
+            }
         }, 1500);
     }
 
@@ -972,12 +1120,21 @@ class GameScene {
         anims.forEach(anim => {
             if (anim.targetPos) anim.mesh.position.copy(anim.targetPos);
             if (anim.mesh.userData) anim.mesh.userData.inFlight = false;
-            if (anim.onComplete) anim.onComplete();
+            if (anim.onComplete) {
+                try {
+                    anim.onComplete();
+                } catch (err) {
+                    console.error('[GameScene] fastForwardLifting callback error:', err);
+                }
+            }
         });
+        this.markDirty(true);
     }
 
     clearAllAnimations() {
         this.activeAnimations = [];
+        this.wobble = null;
+        this.markDirty(true);
     }
 
     // ====================================================================
@@ -988,22 +1145,26 @@ class GameScene {
         const bolt = this.boltMeshes[boltIndex];
         if (bolt) {
             this.fx.createCompletedSpiral(boltIndex, new THREE.Vector3(bolt.posX, 0, 0), colorHex);
+            this.markDirty(false);
         }
     }
 
     removeCompletedSpiral(boltIndex) {
         this.fx.removeCompletedSpiral(boltIndex);
+        this.markDirty(false);
     }
 
     revealMysteryNutMesh(boltIndex, stackIndex) {
         const bolt = this.boltMeshes[boltIndex];
         if (bolt && bolt.nutMeshes[stackIndex]) {
             this.nutFactory.revealMysteryNut(bolt.nutMeshes[stackIndex]);
+            this.markDirty(false);
         }
     }
 
     spawnVictoryFX() {
         this.fx.spawnVictoryConfetti();
+        this.markDirty(false);
     }
 
     // ====================================================================
@@ -1046,8 +1207,16 @@ class GameScene {
             }
 
             if (anim.progress >= 1) {
-                if (anim.onComplete) anim.onComplete();
+                // CRITICAL: Always remove animation BEFORE running onComplete so a throwing
+                // or re-entrant callback can NEVER trigger an infinite 60 FPS crash-loop!
                 this.activeAnimations.splice(i, 1);
+                if (anim.onComplete) {
+                    try {
+                        anim.onComplete();
+                    } catch (err) {
+                        console.error('[GameScene] Animation onComplete error:', err);
+                    }
+                }
             }
         }
 
@@ -1066,24 +1235,52 @@ class GameScene {
         }
     }
 
-    animate() {
+    animate(now = performance.now()) {
         this._rafId = requestAnimationFrame(this.animate);
         // Clamp delta: THREE r128 Clock.getDelta() is unclamped (huge jump after tab resume)
         const delta = Math.min(this.clock.getDelta(), 0.05);
 
-        if (this.targetCamX !== undefined) {
-            this.camera.position.x += (this.targetCamX - this.camera.position.x) * 0.05;
-            this.camera.position.y += (this.targetCamY - this.camera.position.y) * 0.05;
-            this.camera.lookAt(0, 1.10, 0);
+        const hasAnimations = this.activeAnimations.length > 0 || Boolean(this.wobble);
+        const hasFastFX = this.fx ? this.fx.hasActiveFastFX() : false;
+        const hasSpirals = this.fx ? this.fx.activeSpirals.size > 0 : false;
+
+        let cameraMoving = false;
+        if (this.parallaxEnabled && this.targetCamX !== undefined) {
+            const dx = this.targetCamX - this.camera.position.x;
+            const dy = this.targetCamY - this.camera.position.y;
+            if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
+                this.camera.position.x += dx * 0.05;
+                this.camera.position.y += dy * 0.05;
+                this.camera.lookAt(0, 1.10, 0);
+                cameraMoving = true;
+            }
         }
 
-        if (this.fx) {
+        if (hasAnimations) {
+            this.updateAnimations(delta);
+            this._needsRender = true;
+            this._needsShadowUpdate = true;
+        }
+
+        // Idle mobile GPU pacing: skip identical frames when completely static,
+        // and pace idle spiral-only frames cleanly (~30fps) on touch devices.
+        if (!hasAnimations && !hasFastFX && !cameraMoving && !this._needsRender) {
+            if (!hasSpirals) return;
+            if (this._isCoarsePointer && (now - this._lastRenderTime) < 32) return;
+        }
+
+        if (this.fx && (hasFastFX || hasSpirals)) {
             this.fx.update(delta);
         }
 
-        this.updateAnimations(delta);
+        if (this._needsShadowUpdate && this.renderer.shadowMap.enabled) {
+            this.renderer.shadowMap.needsUpdate = true;
+            this._needsShadowUpdate = false;
+        }
 
         this.renderer.render(this.scene, this.camera);
+        this._needsRender = false;
+        this._lastRenderTime = now;
     }
 }
 

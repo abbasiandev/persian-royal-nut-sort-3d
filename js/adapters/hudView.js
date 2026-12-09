@@ -179,7 +179,8 @@
                 }
             }
 
-            // Sequential Dopamine Star Popping
+            // Sequential Dopamine Star Popping (paced cleanly after modal appears)
+            const modalDelay = this.config.ANIMATION.MODAL_OPEN_DELAY_MS;
             this.safeTimeout(() => {
                 const starItems = document.querySelectorAll('.win-star-item.earned');
                 starItems.forEach((item, idx) => {
@@ -189,31 +190,40 @@
                         // Victory stars are visual/audio only; never vibrate during the win celebration.
                     }, idx * this.config.ANIMATION.STAR_POP_STAGGER_MS);
                 });
-            }, this.config.ANIMATION.STAR_POP_INITIAL_DELAY_MS);
+            }, modalDelay + this.config.ANIMATION.STAR_POP_INITIAL_DELAY_MS);
 
-            // Rolling coin reward counter
+            // Rolling coin reward counter (begins once modal opens, never while hidden)
             const coinEl = document.getElementById('win-coins-earned');
-            let currentCount = 0;
-            const increment = Math.ceil(totalReward / 12);
+            if (coinEl) {
+                coinEl.textContent = `+${global.toPersianDigits(0)} ${this.config.STRINGS_FA.COINS_EARNED_SUFFIX}`;
+            }
 
-            if (this.coinRollInterval) clearInterval(this.coinRollInterval);
-            this.coinRollInterval = setInterval(() => {
-                currentCount += increment;
-                if (currentCount >= totalReward) {
-                    currentCount = totalReward;
-                    clearInterval(this.coinRollInterval);
-                    this.coinRollInterval = null;
-                }
-                if (global.sounds?.playCoinTick) global.sounds.playCoinTick();
-                if (coinEl) {
-                    coinEl.textContent = `+${global.toPersianDigits(currentCount)} ${this.config.STRINGS_FA.COINS_EARNED_SUFFIX}`;
-                }
-            }, this.config.ANIMATION.COIN_ROLL_INTERVAL_MS);
+            if (this.coinRollInterval) {
+                clearInterval(this.coinRollInterval);
+                this.coinRollInterval = null;
+            }
 
             this.safeTimeout(() => {
                 this.toggleModal('win-modal', true);
                 if (onClaimRewards) onClaimRewards();
-            }, this.config.ANIMATION.MODAL_OPEN_DELAY_MS);
+
+                if (totalReward > 0) {
+                    let currentCount = 0;
+                    const increment = Math.max(1, Math.ceil(totalReward / 10));
+                    this.coinRollInterval = setInterval(() => {
+                        currentCount += increment;
+                        if (currentCount >= totalReward) {
+                            currentCount = totalReward;
+                            clearInterval(this.coinRollInterval);
+                            this.coinRollInterval = null;
+                        }
+                        if (global.sounds?.playCoinTick) global.sounds.playCoinTick();
+                        if (coinEl) {
+                            coinEl.textContent = `+${global.toPersianDigits(currentCount)} ${this.config.STRINGS_FA.COINS_EARNED_SUFFIX}`;
+                        }
+                    }, Math.max(60, this.config.ANIMATION.COIN_ROLL_INTERVAL_MS));
+                }
+            }, modalDelay);
         }
 
         updateSplashProgress(percent, statusText) {
@@ -349,13 +359,13 @@
             if (descEl) descEl.textContent = trophy.descFa;
             if (rewardEl) rewardEl.textContent = `+${global.toPersianDigits(trophy.rewardCoins || 50)} سکه شاهی پاداش افتخار`;
 
-            const claimHandler = () => {
-                modal.classList.add('hidden');
-                claimBtn.removeEventListener('click', claimHandler);
-                if (typeof onClaim === 'function') onClaim();
-            };
-
-            claimBtn?.addEventListener('click', claimHandler);
+            if (claimBtn) {
+                claimBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    claimBtn.onclick = null;
+                    if (typeof onClaim === 'function') onClaim();
+                };
+            }
             modal.classList.remove('hidden');
         }
     }
