@@ -8,6 +8,8 @@ const fs = require('fs');
 const NutSortSolver = require('./solver.js');
 const LevelGenerator = require('./levelGenerator.js');
 const storage = require('./storage.js');
+const NutSortRules = require('../js/core/rules.js');
+const { PRESET_LEVELS, getLevel } = require('../js/levels.js');
 
 let passedTests = 0;
 let totalTests = 0;
@@ -110,6 +112,23 @@ async function runTestSuite() {
     const moves = solver.getLegalMoves(deadlockState);
     assert(moves.length === 0, 'Deadlock state detected: 0 legal moves available');
 
+    const competingEmptyMoves = solver.getLegalMoves([
+        ['TURQUOISE', 'SAFFRON'],
+        ['POMEGRANATE', 'LAPIS'],
+        []
+    ]).filter(move => move.to === 2);
+    assert(competingEmptyMoves.length === 2, 'Solver keeps one empty-target move for every possible source');
+
+    // Every shipped level must satisfy the victory invariants and have a real
+    // solution. This prevents orphan colors from silently blocking progression.
+    PRESET_LEVELS.forEach(level => {
+        const validation = NutSortRules.validateLevelLayout(level.bolts, 4);
+        assert(validation.valid, `Preset level ${level.id} has complete color groups`);
+
+        const presetSolution = solver.solve(level.bolts, 500000);
+        assert(presetSolution.solvable === true, `Preset level ${level.id} is mathematically solvable`);
+    });
+
     // ------------------------------------------------------------------------
     // Suite 3: Solvable Procedural Level Generator
     // ------------------------------------------------------------------------
@@ -125,6 +144,17 @@ async function runTestSuite() {
         // Check mathematical solvability
         const sol = solver.solve(lvl.bolts);
         assert(sol.solvable === true, `Procedurally generated level ${lvlNum} is mathematically solvable (${sol.path.length} moves)`);
+    });
+
+    // Browser levels use a separate deterministic generator. Level 28 was a
+    // concrete regression that previously opened in an immediate deadlock.
+    [10, 28, 51, 77, 101].forEach(lvlNum => {
+        const lvl = getLevel(lvlNum);
+        const validation = NutSortRules.validateLevelLayout(lvl.bolts, 4);
+        assert(validation.valid, `Browser level ${lvlNum} preserves complete color groups`);
+
+        const sol = solver.solve(lvl.bolts, 500000);
+        assert(sol.solvable === true, `Browser level ${lvlNum} is guaranteed solvable`);
     });
 
     // ------------------------------------------------------------------------

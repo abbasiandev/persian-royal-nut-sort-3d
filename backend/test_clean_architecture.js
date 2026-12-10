@@ -123,6 +123,30 @@ test('isLevelComplete verifies victory condition', () => {
     assert.strictEqual(NutSortRules.isLevelComplete(nonVictoryBoard, 4), false);
 });
 
+test('validateLevelLayout rejects orphan color counts that can never satisfy victory', () => {
+    const invalidBoard = [
+        ['POMEGRANATE', 'POMEGRANATE', 'POMEGRANATE', 'POMEGRANATE'],
+        ['POMEGRANATE', 'LAPIS', 'LAPIS', 'LAPIS'],
+        []
+    ];
+    const result = NutSortRules.validateLevelLayout(invalidBoard, 4);
+
+    assert.strictEqual(result.valid, false);
+    assert.strictEqual(result.colorCounts.POMEGRANATE, 5);
+    assert.strictEqual(result.colorCounts.LAPIS, 3);
+    assert(result.errors.some(error => error.includes('POMEGRANATE count 5')));
+});
+
+test('validateLevelLayout accepts balanced color groups and legal capacities', () => {
+    const validBoard = [
+        ['TURQUOISE', 'SAFFRON', 'TURQUOISE', 'SAFFRON'],
+        ['SAFFRON', 'TURQUOISE', 'SAFFRON', 'TURQUOISE'],
+        [],
+        []
+    ];
+    assert.strictEqual(NutSortRules.validateLevelLayout(validBoard, 4).valid, true);
+});
+
 test('isDeadlock accurately identifies board with 0 legal moves', () => {
     const deadlockBoard = [
         ['TURQUOISE', 'SAFFRON', 'TURQUOISE', 'SAFFRON'],

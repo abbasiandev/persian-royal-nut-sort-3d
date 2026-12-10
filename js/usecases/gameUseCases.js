@@ -359,6 +359,16 @@
             // Fetch level via Level Repository abstraction (DIP compliant!)
             const levelData = customLevelData || this.levelRepo.getLevel(levelIndex);
 
+            // Fail loudly during development instead of letting mathematically
+            // impossible data strand one or more nuts at the end of a level.
+            const validation = this.rules.validateLevelLayout(
+                levelData && levelData.bolts,
+                this.config.PHYSICS.STACK_MAX
+            );
+            if (!validation.valid) {
+                throw new Error(`Invalid level ${levelIndex}: ${validation.errors.join('; ')}`);
+            }
+
             // Reset Store Single Source of Truth
             this.store.resetBoardForLevel(
                 levelIndex,

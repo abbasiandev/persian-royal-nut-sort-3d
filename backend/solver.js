@@ -71,9 +71,6 @@ class NutSortSolver {
         const moves = [];
         const n = bolts.length;
 
-        // Track if we already considered an empty target to avoid duplicate symmetric moves
-        let seenEmptyTarget = false;
-
         for (let from = 0; from < n; from++) {
             const fromBolt = bolts[from];
             if (fromBolt.length === 0) continue;
@@ -83,6 +80,10 @@ class NutSortSolver {
 
             // Optimization: If the whole bolt is already one single color and sitting, don't move it to an empty bolt
             const isPureStack = fromBolt.length === fromCount;
+            // Empty targets are symmetric only for this specific source. Keeping this
+            // flag outside the source loop incorrectly discarded every later source's
+            // move to an empty bolt and produced false "unsolvable" results.
+            let seenEmptyTarget = false;
 
             for (let to = 0; to < n; to++) {
                 if (from === to) continue;

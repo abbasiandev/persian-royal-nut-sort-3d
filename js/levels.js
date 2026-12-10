@@ -131,13 +131,14 @@ const PRESET_LEVELS = [
         id: 5,
         titleFa: 'مرحله ۵: عمارت انار و مرمر',
         titleEn: 'Level 5: Pomegranate Manor',
-        minMoves: 14,
+        minMoves: 15,
         bolts: [
             ["EMERALD", "TURQUOISE", "POMEGRANATE", "SAFFRON"],
             ["EMERALD", "TURQUOISE", "LAPIS", "LAPIS"],
             ["POMEGRANATE", "POMEGRANATE", "EMERALD", "TURQUOISE"],
             ["SAFFRON", "SAFFRON", "TURQUOISE", "SAFFRON"],
-            ["POMEGRANATE", "EMERALD", "POMEGRANATE", "LAPIS"],
+            ["LAPIS", "EMERALD", "POMEGRANATE", "LAPIS"],
+            [],
             []
         ]
     },
@@ -145,13 +146,14 @@ const PRESET_LEVELS = [
         id: 6,
         titleFa: 'مرحله ۶: گنجینه میناکاری',
         titleEn: 'Level 6: Minakari Treasury',
-        minMoves: 16,
+        minMoves: 19,
         bolts: [
             ["TURQUOISE", "POMEGRANATE", "EMERALD", "LAPIS"],
             ["SAFFRON", "AMETHYST", "AMETHYST", "LAPIS"],
             ["LAPIS", "SAFFRON", "AMETHYST", "TURQUOISE"],
             ["EMERALD", "LAPIS", "POMEGRANATE", "TURQUOISE"],
             ["SAFFRON", "EMERALD", "EMERALD", "POMEGRANATE"],
+            ["TURQUOISE", "POMEGRANATE", "SAFFRON", "AMETHYST"],
             [],
             []
         ]
@@ -160,14 +162,15 @@ const PRESET_LEVELS = [
         id: 7,
         titleFa: 'مرحله ۷: ایوان زمرد و کهربا',
         titleEn: 'Level 7: Emerald & Amber Portico',
-        minMoves: 18,
+        minMoves: 20,
         bolts: [
-            ["EMERALD", "AMBER", "AMETHYST", "LAPIS"],
-            ["AMBER", "EMERALD", "SAFFRON", "AMETHYST"],
-            ["LAPIS", "SAFFRON", "AMBER", "EMERALD"],
-            ["SAFFRON", "LAPIS", "AMETHYST", "AMBER"],
+            ["EMERALD", "AMBER", "AMETHYST", "POMEGRANATE"],
+            ["AMBER", "EMERALD", "POMEGRANATE", "AMETHYST"],
+            ["LAPIS", "SAFFRON", "AMBER", "POMEGRANATE"],
+            ["SAFFRON", "LAPIS", "AMETHYST", "POMEGRANATE"],
             ["AMETHYST", "SAFFRON", "EMERALD", "LAPIS"],
             ["AMBER", "LAPIS", "SAFFRON", "EMERALD"],
+            [],
             []
         ]
     },
@@ -175,13 +178,13 @@ const PRESET_LEVELS = [
         id: 8,
         titleFa: 'مرحله ۸: شبستان کهربای کهن',
         titleEn: 'Level 8: Ancient Amber Chamber',
-        minMoves: 21,
+        minMoves: 20,
         bolts: [
-            ["TURQUOISE", "POMEGRANATE", "EMERALD", "LAPIS"],
+            ["TURQUOISE", "POMEGRANATE", "AMBER", "LAPIS"],
             ["SAFFRON", "AMETHYST", "AMBER", "LAPIS"],
             ["LAPIS", "SAFFRON", "AMETHYST", "TURQUOISE"],
-            ["EMERALD", "AMBER", "POMEGRANATE", "TURQUOISE"],
-            ["SAFFRON", "EMERALD", "AMETHYST", "POMEGRANATE"],
+            ["LAPIS", "AMBER", "POMEGRANATE", "TURQUOISE"],
+            ["SAFFRON", "SAFFRON", "AMETHYST", "POMEGRANATE"],
             ["POMEGRANATE", "AMBER", "TURQUOISE", "AMETHYST"],
             [],
             []
@@ -205,44 +208,92 @@ const PRESET_LEVELS = [
     }
 ];
 
-// Guaranteed solvable random generator using reverse-play technique
-function generateSolvableLevel(colorCount = 4, emptyBolts = 2, shuffleMoves = 35) {
-    const colorKeys = Object.keys(NUT_COLORS).slice(0, colorCount);
-    const totalBolts = colorCount + emptyBolts;
-    
-    // Start with fully solved state
-    let state = [];
-    for (let i = 0; i < colorCount; i++) {
-        state.push([colorKeys[i], colorKeys[i], colorKeys[i], colorKeys[i]]);
-    }
-    for (let i = 0; i < emptyBolts; i++) {
-        state.push([]);
-    }
+/**
+ * Builds a puzzle by making reversible moves away from a solved board.
+ *
+ * A naive reverse shuffle can produce a board whose last shuffle move cannot
+ * be undone under the game's batch/color rules. Here every candidate is chosen
+ * so its inverse is a legal forward move that transfers exactly the same batch.
+ * Replaying the inverses in reverse order therefore always reaches the goal.
+ */
+function createReversibleShuffledState(colorKeys, emptyBolts, shuffleMoves, rng) {
+    const state = colorKeys.map(color => Array(STACK_MAX).fill(color));
+    for (let i = 0; i < emptyBolts; i++) state.push([]);
 
-    // Perform reverse valid moves to guarantee solvability
-    for (let m = 0; m < shuffleMoves; m++) {
-        // Pick random non-empty source
-        const validSources = [];
-        for (let s = 0; s < totalBolts; s++) {
-            if (state[s].length > 0) validSources.push(s);
-        }
-        if (validSources.length === 0) break;
-        const from = validSources[Math.floor(Math.random() * validSources.length)];
+    const stateKey = bolts => bolts.map(bolt => bolt.join(',')).join('|');
+    const seen = new Set([stateKey(state)]);
+    let previousMove = null;
 
-        // Pick random target with space (< 4)
-        const validTargets = [];
-        for (let d = 0; d < totalBolts; d++) {
-            if (d !== from && state[d].length < STACK_MAX) {
-                validTargets.push(d);
+    for (let step = 0; step < shuffleMoves; step++) {
+        const candidates = [];
+
+        for (let from = 0; from < state.length; from++) {
+            const source = state[from];
+            if (source.length === 0) continue;
+
+            const color = source[source.length - 1];
+            let topRun = 1;
+            while (topRun < source.length && source[source.length - 1 - topRun] === color) {
+                topRun++;
+            }
+
+            for (let count = 1; count <= topRun; count++) {
+                const remainingLength = source.length - count;
+                const remainingTop = remainingLength > 0 ? source[remainingLength - 1] : null;
+
+                // The inverse move must be allowed to land back on this source.
+                if (remainingTop !== null && remainingTop !== color) continue;
+
+                for (let to = 0; to < state.length; to++) {
+                    if (to === from) continue;
+                    const target = state[to];
+                    if (target.length + count > STACK_MAX) continue;
+
+                    // If the source becomes empty, the moved batch must not merge
+                    // with the same color on the target or the inverse would move too much.
+                    if (remainingLength === 0 && target.length > 0 && target[target.length - 1] === color) {
+                        continue;
+                    }
+
+                    // Avoid immediately walking back to the previous state.
+                    if (previousMove && previousMove.from === to && previousMove.to === from) {
+                        continue;
+                    }
+
+                    const next = state.map(bolt => bolt.slice());
+                    const moving = next[from].splice(next[from].length - count, count);
+                    next[to].push(...moving);
+                    const key = stateKey(next);
+                    if (seen.has(key)) continue;
+
+                    candidates.push({
+                        from,
+                        to,
+                        count,
+                        key,
+                        disruptive: target.length > 0 && target[target.length - 1] !== color
+                    });
+                }
             }
         }
-        if (validTargets.length === 0) continue;
-        const to = validTargets[Math.floor(Math.random() * validTargets.length)];
 
-        // Move nut
-        const nut = state[from].pop();
-        state[to].push(nut);
+        if (candidates.length === 0) break;
+        const disruptive = candidates.filter(candidate => candidate.disruptive);
+        const pool = disruptive.length > 0 ? disruptive : candidates;
+        const move = pool[Math.floor(rng() * pool.length)];
+        const moving = state[move.from].splice(state[move.from].length - move.count, move.count);
+        state[move.to].push(...moving);
+        seen.add(move.key);
+        previousMove = move;
     }
+
+    return state;
+}
+
+// Guaranteed-solvable random generator using reversible reverse play.
+function generateSolvableLevel(colorCount = 4, emptyBolts = 2, shuffleMoves = 35) {
+    const colorKeys = Object.keys(NUT_COLORS).slice(0, colorCount);
+    const state = createReversibleShuffledState(colorKeys, emptyBolts, shuffleMoves, Math.random);
 
     return {
         id: Date.now(),
@@ -294,44 +345,8 @@ function getLevel(levelNumber = 1) {
     }
 
     const colorKeys = Object.keys(NUT_COLORS).slice(0, colorsCount);
-    const totalBolts = colorsCount + emptyBolts;
-
-    // Start with solved state
-    const state = [];
-    for (let c of colorKeys) {
-        state.push([c, c, c, c]);
-    }
-    for (let e = 0; e < emptyBolts; e++) {
-        state.push([]);
-    }
-
-    // Deterministic reverse shuffle
     const shuffleSteps = 35 + Math.min(levelNumber * 2, 75);
-    let lastMove = null;
-
-    for (let step = 0; step < shuffleSteps; step++) {
-        const nonEmpties = [];
-        for (let i = 0; i < totalBolts; i++) {
-            if (state[i].length > 0) nonEmpties.push(i);
-        }
-        if (nonEmpties.length === 0) break;
-
-        const from = nonEmpties[Math.floor(rng() * nonEmpties.length)];
-
-        const targets = [];
-        for (let to = 0; to < totalBolts; to++) {
-            if (to !== from && state[to].length < STACK_MAX) {
-                if (lastMove && lastMove.from === to && lastMove.to === from) continue;
-                targets.push(to);
-            }
-        }
-        if (targets.length === 0) continue;
-
-        const to = targets[Math.floor(rng() * targets.length)];
-        const nut = state[from].pop();
-        state[to].push(nut);
-        lastMove = { from, to };
-    }
+    const state = createReversibleShuffledState(colorKeys, emptyBolts, shuffleSteps, rng);
 
     // Mark mystery nuts for level >= 8 on deeper layers
     const mysteryMap = {};
@@ -356,9 +371,21 @@ function getLevel(levelNumber = 1) {
     };
 }
 
-window.NUT_COLORS = NUT_COLORS;
-window.STACK_MAX = STACK_MAX;
-window.PRESET_LEVELS = PRESET_LEVELS;
-window.getLevel = getLevel;
-window.generateSolvableLevel = generateSolvableLevel;
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        NUT_COLORS,
+        STACK_MAX,
+        PRESET_LEVELS,
+        getLevel,
+        generateSolvableLevel
+    };
+}
+
+if (typeof window !== 'undefined') {
+    window.NUT_COLORS = NUT_COLORS;
+    window.STACK_MAX = STACK_MAX;
+    window.PRESET_LEVELS = PRESET_LEVELS;
+    window.getLevel = getLevel;
+    window.generateSolvableLevel = generateSolvableLevel;
+}
 

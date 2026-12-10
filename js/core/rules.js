@@ -97,6 +97,51 @@
         },
 
         /**
+         * Validates the invariants required by the victory rule. Every color must
+         * be able to form complete stacks, otherwise orphan nuts can never clear.
+         * @param {Array<Array<string>>} boardBolts
+         * @param {number} maxStack
+         * @returns {{ valid: boolean, errors: Array<string>, colorCounts: Object }}
+         */
+        validateLevelLayout(boardBolts, maxStack = 4) {
+            const errors = [];
+            const colorCounts = {};
+
+            if (!Array.isArray(boardBolts) || boardBolts.length === 0) {
+                return { valid: false, errors: ['Board must contain at least one bolt'], colorCounts };
+            }
+
+            boardBolts.forEach((bolt, boltIndex) => {
+                if (!Array.isArray(bolt)) {
+                    errors.push(`Bolt ${boltIndex} must be an array`);
+                    return;
+                }
+                if (bolt.length > maxStack) {
+                    errors.push(`Bolt ${boltIndex} exceeds capacity ${maxStack}`);
+                }
+                bolt.forEach(color => {
+                    if (typeof color !== 'string' || color.length === 0) {
+                        errors.push(`Bolt ${boltIndex} contains an invalid color`);
+                        return;
+                    }
+                    colorCounts[color] = (colorCounts[color] || 0) + 1;
+                });
+            });
+
+            Object.entries(colorCounts).forEach(([color, count]) => {
+                if (count % maxStack !== 0) {
+                    errors.push(`${color} count ${count} is not divisible by ${maxStack}`);
+                }
+            });
+
+            if (Object.keys(colorCounts).length === 0) {
+                errors.push('Board must contain at least one nut');
+            }
+
+            return { valid: errors.length === 0, errors, colorCounts };
+        },
+
+        /**
          * Computes star rating (1 to 3) based on moves taken versus par target.
          * @param {number} movesCount
          * @param {number} minMovesTarget
